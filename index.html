@@ -74,7 +74,10 @@ header.hdr,.view,.chip{position:relative;z-index:1}
 .chip.warn{color:var(--danger)}
 
 /* Week stepper */
-.weeks{display:flex;justify-content:space-between;gap:6px;padding:16px 16px 6px}
+.weeks{display:flex;justify-content:space-between;gap:6px;padding:16px 16px 6px;overflow-x:auto;scrollbar-width:none}
+.weeks::-webkit-scrollbar{display:none}
+.wk{min-width:36px}
+.wk.peak .n{border-color:var(--accent);color:var(--accent)}
 .wk{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;border:0;background:transparent}
 .wk .n{width:40px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-weight:700;font-size:15px;color:var(--ink-dim);background:var(--surface);border:1px solid var(--hair);transition:transform .18s}
 .wk small{font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
@@ -404,10 +407,180 @@ PROGRAM.forEach(p=>{if(p.ex)p.ex.forEach((e,i)=>{e.id=String(i);});});
 const DEFAULT_PLATES=[45,35,25,10,5,2.5];
 const DEFAULT_BAR=45;
 /* Effective exercise list for a day: per-profile override if present, else default */
-function dayEx(dayId){const u=U();if(u&&u.program&&u.program[dayId])return u.program[dayId];const p=PROGRAM.find(x=>x.id===dayId);return p&&p.ex?p.ex:[];}
-function dayMeta(dayId){return PROGRAM.find(p=>p.id===dayId);}
+function dayEx(dayId){const u=U();if(u&&u.program&&u.program[dayId])return u.program[dayId];const p=activeProgram().find(x=>x.id===dayId);return p&&p.ex?p.ex:[];}
+function dayMeta(dayId){return activeProgram().find(p=>p.id===dayId);}
 /* Barbell heuristic for plate math */
 function isBarbell(ex){if(ex.wave)return true;const n=(ex.n||'').toLowerCase();return /barbell|back squat|front squat|deadlift|bench press|overhead press|romanian|hip thrust|close-grip/.test(n)&&!n.includes('dumbbell');}
+
+/* ================= SHANE 10-WEEK PLAN ================= */
+function isShane(){return state.activeUser==='shane';}
+function activeProgram(){return isShane()?SHANE_PROGRAM:PROGRAM;}
+const SHANE_WEEKS=10;
+function clampWeek(){const mx=isShane()?SHANE_WEEKS:6;if(state.week<1)state.week=1;if(state.week>mx)state.week=mx;}
+const S_PCT={squat:[65,67.5,70,72.5,75,77.5,80,82.5],bench:[65,67.5,70,72.5,75,77.5,80,82.5],dead:[62.5,65,67.5,70,72.5,75,77.5,80],ohp:[60,62.5,65,67.5,70,72.5,75,77.5]};
+const S_SR={squat:[[4,'6'],[4,'6'],[5,'5'],[4,'5'],[5,'4'],[4,'4'],[5,'3'],[4,'2']],bench:[[4,'6'],[4,'6'],[5,'5'],[4,'5'],[5,'4'],[4,'4'],[5,'3'],[4,'2']],dead:[[3,'5'],[3,'5'],[4,'4'],[3,'4'],[4,'3'],[3,'3'],[4,'2'],[3,'2']],ohp:[[3,'8'],[3,'8'],[3,'6–8'],[3,'6–8'],[3,'6–8'],[3,'6'],[3,'6'],[3,'4–5']]};
+function shaneScheme(lift,week){
+  if(week<=8){
+    const pct=S_PCT[lift][week-1];const sr=S_SR[lift][week-1];const sets=sr[0],reps=sr[1];
+    const rows=[];for(let i=0;i<sets;i++)rows.push({pct,reps});
+    const tag=week<=2?'Build · RPE 7':(week<=5?'Build · RPE 7–8':'Build · RPE 8');
+    return {rows,tag,label:sets+' × '+reps+' @ '+pct+'%'};
+  }
+  if(week===9){
+    if(lift==='ohp')return {rows:[{pct:87.5,reps:'1'},{pct:70,reps:'3'},{pct:70,reps:'3'}],tag:'Peak · RPE 7–8.5',label:'1 @ ~87.5% + 2×3 @ 70%'};
+    return {rows:[{pct:90,reps:'1'},{pct:75,reps:'2'},{pct:75,reps:'2'}],tag:'Peak · RPE 7–8.5',label:'1 @ ~90% (87.5–92.5) + 2×2 @ 75%'};
+  }
+  const dreps=(lift==='dead')?'4':'5';
+  return {rows:[{pct:57.5,reps:dreps},{pct:57.5,reps:dreps}],tag:'Deload · RPE 5–6',label:'2 × '+dreps+' @ 55–60%'};
+}
+function exSets(ex,week){if(ex.wave)return ex.wave[week-1].sets;if(ex.main)return shaneScheme(ex.main,week).rows.length;return ex.s;}
+function liftSlot(lift){
+  if(isShane()){const m={squat:['mon','0'],bench:['tue','0'],dead:['thu','0'],ohp:['fri','0'],row:['tue','1']};return m[lift];}
+  const m={squat:['sun','0'],bench:['mon','0'],row:['tue','0'],dead:['thu','0'],ohp:['fri','0']};return m[lift];
+}
+function seedShane(){const sh=state.users&&state.users.shane;if(!sh)return;if(!sh.maxes||!Object.keys(sh.maxes).length)sh.maxes={squat:385,bench:300,dead:385,ohp:170,row:238};if(sh.start==null)sh.start=172;if(sh.goal==null||sh.goal===210)sh.goal=180;}
+const S_MON_WU=['Treadmill brisk walk — 5 min, build pace','Cat-cow — 10 reps','90/90 hip switches — 10/side',"World's greatest stretch — 5/side",'Leg swings front/back — 12/leg','Lateral leg swings — 12/leg','Glute bridges — 15','Bodyweight squats — 15','Ankle rocks — 12/side'];
+const S_MON_CD=['Standing quad stretch — 30s/leg','Half-kneeling hip flexor — 30s/leg','Seated hamstring — 30s/leg','Figure-four glute — 30s/leg','Wall calf stretch — 30s/leg',"Child's pose — 30–45s",'Relaxed breathing — 2 min'];
+const S_TUE_WU=['Easy treadmill or bike — 5 min','Arm circles — 15 fwd / 15 back','Band pull-aparts — 15','Band external rotations — 12/arm','Scapular push-ups — 12','Thoracic rotations — 10/side','Wall slides — 12','Light cable rows — 15'];
+const S_TUE_CD=['Doorway chest stretch — 30s/side','Cross-body rear shoulder — 30s/arm','Overhead triceps — 30s/arm','Lat stretch — 30s/side','Gentle thoracic extension — 8 reps','Neck side stretch — 20s/side','Relaxed breathing — 2 min'];
+const S_THU_WU=['Easy bike or treadmill — 5 min','Cat-cow — 10','Bird dogs — 8/side','Glute bridges — 15','Hip hinges with dowel — 12',"World's greatest stretch — 5/side",'Leg swings — 12/leg','Bodyweight reverse lunges — 8/leg','Ankle rocks — 12/side'];
+const S_THU_CD=['Half-kneeling hip flexor — 30s/side','Supine hamstring — 30s/side','Figure-four glute — 30s/side','Adductor rock-backs — 10','Standing quad — 30s/side',"Child's pose — 30s",'Relaxed breathing — 2 min'];
+const S_FRI_WU=['Easy treadmill walk — 3–5 min','Arm circles — 15 each way','Band pull-aparts — 15','Band external rotations — 12/arm','Wall slides — 12','Scapular pull-ups / depressions — 10','Thoracic rotations — 10/side','Light lateral raises — 12','Light band face pulls — 15'];
+const S_FRI_CD=['Doorway chest stretch — 30s/side','Overhead lat stretch — 30s/side','Cross-body shoulder — 30s/side','Overhead triceps — 30s/side','Gentle thoracic rotation — 8/side','Wrist flexor & extensor — 20s each','Relaxed breathing — 2 min'];
+const S_WED_WU=['5-min brisk walk','Leg swings — 10/leg','Walking lunges — 8/leg','Ankle rocks — 10/side','2 × 20s easy strides (optional)'];
+const S_WED_CD=['Calf stretch — 30s/side','Hamstring stretch — 30s/side','Quad stretch — 30s/side','Hip flexor stretch — 30s/side'];
+const S_REC=['Gentle walking — 10 min','Cat-cow — 10','90/90 hip switches — 10/side','Thoracic rotations — 8/side','Hamstring mobility — easy','Calf stretch — 30s/side','Relaxed breathing — 2 min'];
+const SHANE_PROGRAM=[
+ {id:'mon',d:'Mon',focus:'Lower A · Squat',rest:false,warmup:S_MON_WU,cooldown:S_MON_CD,ex:[
+   {id:'0',n:'Back Squat',main:'squat',rest:240},
+   {id:'1',n:'Romanian Deadlift',s:3,r:'8–10',rest:120},
+   {id:'2',n:'Bulgarian Split Squat',s:3,r:'8–10 / leg',rest:90},
+   {id:'3',n:'Leg Extension',s:3,r:'12–15',rest:75},
+   {id:'4',n:'Seated Leg Curl',s:3,r:'10–12',rest:90},
+   {id:'5',n:'Standing Calf Raise',s:3,r:'12–15',rest:60},
+   {id:'6',n:'Weighted Cable Crunch',s:3,r:'12–15',rest:60}]},
+ {id:'tue',d:'Tue',focus:'Upper A · Bench',rest:false,warmup:S_TUE_WU,cooldown:S_TUE_CD,ex:[
+   {id:'0',n:'Barbell Bench Press',main:'bench',rest:210},
+   {id:'1',n:'Barbell Bent-Over Row',s:4,r:'6–8',rest:150},
+   {id:'2',n:'Incline Dumbbell Press',s:3,r:'8–10',rest:90},
+   {id:'3',n:'Lat Pulldown',s:3,r:'8–12',rest:90},
+   {id:'4',n:'Dumbbell Lateral Raise',s:3,r:'12–20',rest:60},
+   {id:'5',n:'Cable Triceps Pushdown',s:3,r:'10–15',rest:60},
+   {id:'6',n:'Dumbbell Biceps Curl',s:3,r:'10–12',rest:60}]},
+ {id:'wed',d:'Wed',focus:'Recovery / Run',rest:true,rkind:'run',warmup:S_WED_WU,cooldown:S_WED_CD},
+ {id:'thu',d:'Thu',focus:'Lower B · Deadlift',rest:false,warmup:S_THU_WU,cooldown:S_THU_CD,ex:[
+   {id:'0',n:'Conventional Deadlift',main:'dead',rest:240},
+   {id:'1',n:'Leg Press',s:3,r:'10–12',rest:150},
+   {id:'2',n:'Barbell Hip Thrust',s:3,r:'8–12',rest:120},
+   {id:'3',n:'Lying Leg Curl',s:3,r:'10–12',rest:90},
+   {id:'4',n:'Walking Lunges',s:2,r:'10 / leg',rest:90},
+   {id:'5',n:'Seated Calf Raise',s:3,r:'12–15',rest:60},
+   {id:'6',n:'Hanging Leg Raise',s:3,r:'10–15',rest:60}]},
+ {id:'fri',d:'Fri',focus:'Upper B · Press',rest:false,warmup:S_FRI_WU,cooldown:S_FRI_CD,ex:[
+   {id:'0',n:'Overhead Press',main:'ohp',rest:180},
+   {id:'1',n:'Pull-Ups (assisted if needed)',s:3,r:'8–10',rest:120},
+   {id:'2',n:'Incline Machine Chest Press',s:3,r:'10–12',rest:90},
+   {id:'3',n:'Seated Cable Row',s:3,r:'10–12',rest:90},
+   {id:'4',n:'Cable Lateral Raise',s:4,r:'12–20',rest:60},
+   {id:'5',n:'Reverse Pec Deck',s:3,r:'12–15',rest:60},
+   {id:'6',n:'Overhead Triceps Extension',s:2,r:'10–15',rest:60},
+   {id:'7',n:'Hammer Curls',s:2,r:'10–12',rest:60},
+   {id:'8',n:'Weighted Decline Crunch',s:3,r:'12–15',rest:60}]},
+ {id:'sat',d:'Sat',focus:'Recovery',rest:true,rkind:'recovery',cooldown:S_REC},
+ {id:'sun',d:'Sun',focus:'Rest',rest:true,rkind:'recovery',cooldown:S_REC}];
+function chkList(arr,wk,dayId,prefix){
+  return (arr||[]).map((w,i)=>{const k='w'+wk+'-'+dayId+'-'+prefix+i;const on=U().checks[k];
+    return `<div class="chk${on?' on':''}" onclick="toggleCheck('${k}')"><div class="box">${on?'✓':''}</div><div class="chk-ico">${wuIconFor(w)}</div><div class="txt">${esc(w)}</div></div>`;}).join('');
+}
+function shaneSetRows(id,specs,rest){
+  const rows=U().logs['w'+state.week+'-'+state.day+'-'+id]||[];const ref=refSets(id);let out='';
+  for(let s=0;s<specs.length;s++){
+    const r=rows[s]||{};const pv=(ref&&ref.rows[s])||{};const tw=specs[s].w,tr=specs[s].r;
+    const vw=r.w!=null?r.w:(tw!=null?tw:(pv.w!=null?pv.w:''));
+    const vr=r.r!=null?r.r:(tr!=null?(firstInt(tr)!=null?firstInt(tr):''):(pv.r!=null?pv.r:''));
+    const rpe=r.rpe||0;
+    out+=`<div class="setrow${r.done?' done':''}${r.missed?' miss':''}">
+        <div class="lbl" onclick="toggleDetail('${id}',${s})">${s+1}</div>
+        <input type="number" inputmode="decimal" placeholder="lb" id="in-${id}-${s}-w" value="${vw}" onchange="setVal('${id}',${s},'w',this.value)">
+        <input type="number" inputmode="numeric" placeholder="reps" id="in-${id}-${s}-r" value="${vr}" onchange="setVal('${id}',${s},'r',this.value)">
+        <button class="ok" onclick="toggleSet('${id}',${s},${rest})">${r.done?'✓':'○'}</button>
+      </div>
+      <div class="setdetail${openDet.has(id+'-'+s)?' on':''}" id="det-${id}-${s}">
+        <div class="rpe-row">${[6,7,8,9,10].map(v=>`<div class="rpe-chip${rpe===v?' on':''}" onclick="setRPE('${id}',${s},${v})">RPE ${v}</div>`).join('')}</div>
+        <button class="miss-btn${r.missed?' on':''}" onclick="toggleMissed('${id}',${s})">${r.missed?'Marked as missed ✓':'Mark set as missed'}</button>
+        <input type="text" placeholder="Note (e.g. felt heavy, left knee)" value="${esc(r.note||'')}" onchange="setNote('${id}',${s},this.value)">
+      </div>`;
+  }
+  return out;
+}
+function renderDayShane(){
+  clampWeek();
+  const day=dayMeta(state.day);const el=document.getElementById('dayContent');const wk=state.week;const p=proteinTarget();
+  if(day.rest){
+    let body='';
+    if(day.rkind==='run'){
+      const wus=day.warmup||[],cds=day.cooldown||[];
+      const wd=wus.filter((w,i)=>U().checks['w'+wk+'-'+day.id+'-wu'+i]).length;
+      const cd=cds.filter((f,i)=>U().checks['w'+wk+'-'+day.id+'-cd'+i]).length;
+      body=`<div class="hero"><div class="hero-ey">Week ${wk} · Optional</div><div class="hero-t">Recovery</div></div>`+proteinStrip()+
+       `<div class="card"><div class="note">Optional easy run or full rest. If you run, separate it from any lifting by several hours and keep it relaxed.</div></div>`+
+       `<div class="card"><h3>Run Warm-Up <span class="sub" style="color:var(--accent)">${wd}/${wus.length}</span></h3>`+chkList(wus,wk,day.id,'wu')+`</div>`+
+       `<div class="card"><h3>Post-Run Stretch <span class="sub" style="color:var(--accent)">${cd}/${cds.length}</span></h3>`+chkList(cds,wk,day.id,'cd')+`</div>`;
+    } else {
+      const cds=day.cooldown||[];const cd=cds.filter((f,i)=>U().checks['w'+wk+'-'+day.id+'-cd'+i]).length;
+      body=`<div class="hero"><div class="hero-ey">Week ${wk} · Recovery</div><div class="hero-t">${esc(day.d==='Sat'?'Saturday':'Sunday')}</div></div>`+proteinStrip()+
+       `<div class="card"><div class="note">Rest or light walking — this is where you recover. Aim for ${p?('~'+p+' g'):'your'} protein and 7–9 hours sleep. No aggressive stretching.</div></div>`+
+       `<div class="card"><h3>Optional Recovery Mobility <span class="sub" style="color:var(--accent)">${cd}/${cds.length}</span></h3>`+chkList(cds,wk,day.id,'cd')+`</div>`;
+    }
+    el.innerHTML=body;return;
+  }
+  const _fp=day.focus.split('·').map(x=>x.trim());const _eye=_fp[0]||'';const _title=_fp[1]||day.focus;
+  let html=`<div class="hero"><div class="hero-ey">${esc(_eye)} · Week ${wk}${(U().cycle||1)>1?' · Cycle '+U().cycle:''}</div><div class="hero-t">${esc(_title)}</div></div>`;
+  html+=proteinStrip();
+  if(wk===9)html+=`<div class="card" style="padding:11px 14px;display:flex;align-items:center;gap:10px"><span class="deload-badge" style="background:linear-gradient(150deg,var(--accent),var(--accent-2));color:var(--accent-ink)">Peak</span><span class="note" style="flex:1">Heavy singles at RPE 7–8.5 — crisp and controlled. No misses, no grinders.</span></div>`;
+  if(wk===10)html+=`<div class="card" style="padding:11px 14px;display:flex;align-items:center;gap:10px"><span class="deload-badge">Deload</span><span class="note" style="flex:1">Easy week at 55–60%, RPE 5–6. Recover and prime the next block — no PRs.</span></div>`;
+  const wus=day.warmup||[];const wuDone=wus.filter((w,i)=>U().checks['w'+wk+'-'+day.id+'-wu'+i]).length;
+  html+=`<div class="card${warmOpen?'':' collapsed'}" id="warmCard"><h3 class="collap-h" onclick="toggleWarm()">Warm-Up · Mobility <span class="sub">${wuDone}/${wus.length}</span><span class="chev">▼</span></h3><div class="collap-body">`+chkList(wus,wk,day.id,'wu')+`</div></div>`;
+  html+='<div class="exlist">';
+  dayEx(day.id).forEach(ex=>{
+    const id=ex.id;const key=logKey(id);const rows=U().logs[key]||[];const isMain=!!ex.main;
+    let specs,repsTxt,tag='',load=null,ramp=null;
+    if(isMain){
+      const sc=shaneScheme(ex.main,wk);const max=U().maxes[ex.main];
+      specs=sc.rows.map(rw=>({w:max?roundLoad(max*rw.pct/100):null,r:rw.reps}));
+      load=specs.length?specs[0].w:null;repsTxt=sc.label;tag='Main Lift · '+sc.tag;ramp=load?rampSets(load):null;
+    }else{const n=ex.s||3;specs=[];for(let i=0;i<n;i++)specs.push({w:null,r:ex.r});repsTxt=ex.s+' × '+ex.r;}
+    const nSets=specs.length;const doneCount=rows.filter(r=>r&&r.done).length;
+    const open=openEx.has(id)||(doneCount>0&&doneCount<nSets);
+    const ref=refSets(id);const isPR=keyHasPR(day.id,id,key);const setRows=shaneSetRows(id,specs,ex.rest||90);
+    html+=`<div class="ex${isMain?' main-lift':''}${open?' open':''}" id="ex${id}">
+      <div class="ex-head" onclick="toggleOpen('${id}')">
+        <div class="ex-ico">${iconFor(ex.n)}</div>
+        <div style="flex:1">
+          ${isMain?`<span class="tag">${esc(tag)}</span>`:''}
+          <div class="nm">${esc(ex.n)}${isPR?'<span class="prbadge">PR</span>':''}</div>
+          <div class="rx">${esc(repsTxt)} · rest ${fmtRest(ex.rest||90)}</div>
+        </div>
+        ${isMain?(load?`<div class="load">${load}<small>${wk===9?'top set lb':'target lb'}</small></div>`:`<div class="load" style="font-size:12px;color:var(--ink-faint)">set 1RM →<small>Setup</small></div>`):''}
+      </div>
+      <div class="ex-body">
+        ${isMain&&load&&isBarbell(ex)?plateStr(load):''}
+        ${ramp?`<div class="rampline"><b>Warm-up ramp:</b> ${ramp.join('  ·  ')}</div>`:''}
+        ${isMain?'':`<div class="note">Double progression: reach the top of the rep range on all sets, then add a little weight and start over.</div>`}
+        ${ref?`<div class="prevline"><span class="pl-lab">${esc(ref.label)}</span>${ref.rows.filter(r=>r&&(r.w!=null||r.r!=null)).map(r=>`${r.w!=null?r.w:'—'}×${r.r!=null?r.r:'—'}`).join(' · ')} lb</div>`:''}
+        ${progressNudge(ex,null,id)}
+        ${setRows}
+        <div class="ex-actions"><button class="btn" onclick="startTimer(${ex.rest||90})">Rest ${fmtRest(ex.rest||90)}</button></div>
+      </div>
+    </div>`;
+  });
+  html+='</div>';
+  const cds=day.cooldown||[];const cdDone=cds.filter((f,i)=>U().checks['w'+wk+'-'+day.id+'-cd'+i]).length;
+  html+=`<div class="card"><h3>Cool-Down · Stretch <span class="sub" style="color:var(--accent);font-weight:700">${cdDone}/${cds.length}</span></h3>`+chkList(cds,wk,day.id,'cd')+`</div>`;
+  html+=`<div class="hint">Tap an exercise to log sets. Warm-up and cool-down track separately.</div>`;
+  el.innerHTML=html;
+}
+
 
 /* ================= ILLUSTRATIONS ================= */
 const AC='var(--accent)';
@@ -629,7 +802,7 @@ function dayDone(week,dayId){
   const day=dayMeta(dayId);if(!day||day.rest)return false;
   const list=(U().program&&U().program[dayId])||day.ex;
   return list.every(ex=>{
-    const n=ex.wave?ex.wave[week-1].sets:ex.s;
+    const n=exSets(ex,week);
     const rows=U().logs['w'+week+'-'+dayId+'-'+ex.id]||[];
     let c=0;rows.forEach(r=>{if(r&&r.done)c++;});return c>=n;
   });
@@ -725,23 +898,27 @@ function renderUsers(){
 async function switchUser(u){
   if(u===state.activeUser)return;
   flushNow();
-  state.activeUser=u;openEx.clear();
+  state.activeUser=u;openEx.clear();clampWeek();
   applyAppearance();
   renderUsers();renderNav();renderDay();
   if(document.getElementById('view-weight').classList.contains('on'))renderWeight();
   if(document.getElementById('view-setup').classList.contains('on'))renderSetup();
   setChip('saving');
   await cloudPull(u);
+  seedShane();clampWeek();
   applyAppearance();
   renderNav();renderDay();
   if(document.getElementById('view-weight').classList.contains('on'))renderWeight();
   save();
 }
 function renderNav(){
-  const wl=['Volume','Volume','Strength','Deload','Heavy','Peak'];
-  document.getElementById('weeks').innerHTML=[1,2,3,4,5,6].map(w=>
-    `<div class="wk${w===4?' deload':''}${w===state.week?' on':''}" onclick="setWeek(${w})"><div class="n">${w}</div><small>${wl[w-1]}</small></div>`).join('');
-  document.getElementById('days').innerHTML=PROGRAM.map(p=>
+  clampWeek();
+  const shane=isShane();const nW=shane?SHANE_WEEKS:6;
+  const wl=shane?['Build','Build','Build','Build','Build','Build','Build','Build','Peak','Deload']:['Volume','Volume','Strength','Deload','Heavy','Peak'];
+  const sp=w=>shane?(w===10?'deload':(w===9?'peak':'')):(w===4?'deload':'');
+  let chips='';for(let w=1;w<=nW;w++){const c=sp(w);chips+=`<div class="wk${c?' '+c:''}${w===state.week?' on':''}" onclick="setWeek(${w})"><div class="n">${w}</div><small>${wl[w-1]}</small></div>`;}
+  document.getElementById('weeks').innerHTML=chips;
+  document.getElementById('days').innerHTML=activeProgram().map(p=>
     `<div class="day${p.rest?' rest':''}${p.id===state.day?' on':''}${dayDone(state.week,p.id)?' done':''}" onclick="setDay('${p.id}')">
       <div class="d">${p.d}</div><div class="f">${p.rest?'rest':esc(p.focus.split('·')[1]||p.focus)}</div><div class="dot"></div></div>`).join('');
   renderSess();
@@ -751,7 +928,7 @@ function sessCounts(){
   if(!day||day.rest)return null;
   let total=0,done=0;
   dayEx(state.day).forEach(ex=>{
-    const n=ex.wave?ex.wave[state.week-1].sets:ex.s;total+=n;
+    const n=exSets(ex,state.week);total+=n;
     (U().logs[logKey(ex.id)]||[]).forEach(r=>{if(r&&r.done)done++;});
   });
   return {total,done:Math.min(done,total)};
@@ -781,6 +958,8 @@ function toggleWarm(){
 
 /* ================= DAY RENDER ================= */
 function renderDay(){
+  clampWeek();
+  if(isShane())return renderDayShane();
   const day=PROGRAM.find(p=>p.id===state.day);
   const el=document.getElementById('dayContent');
   if(day.rest){
@@ -1049,27 +1228,7 @@ function delWeight(d,lbs){U().weights=U().weights.filter(w=>!(w.d===d&&w.lbs===l
 function renderSetup(){
   const el=document.getElementById('setupContent');
   const u=U();
-  el.innerHTML=`
-  <div class="card"><h3>Appearance</h3>
-    <div class="seg">${['system','light','dark'].map(t=>`<button class="${(state.theme||'system')===t?'on':''}" onclick="setTheme('${t}')">${t.charAt(0).toUpperCase()+t.slice(1)}</button>`).join('')}</div>
-    <div class="note" style="margin:12px 0 9px">Accent colour</div>
-    <div class="adots">${AX.map((x,i)=>`<button class="adot${(U().accent||0)===i?' on':''}" title="${x[0]}" style="background:linear-gradient(150deg,${x[1]},${x[2]})" onclick="setAccent(${i})"></button>`).join('')}</div>
-  </div>
-  <div class="card"><h3>${displayName(state.activeUser)} — 1-Rep Maxes</h3>
-    <div class="note" style="margin-bottom:12px">Every main-lift target is calculated from these. Best estimates are fine; retest after week 6.</div>
-    ${Object.keys(LIFT_NAMES).map(k=>`<div class="maxrow"><label>${LIFT_NAMES[k]}</label>
-      <input type="number" inputmode="decimal" placeholder="lb" value="${u.maxes[k]??''}" onchange="setMax('${k}',this.value)"></div>`).join('')}
-  </div>
-  <div class="card"><h3>${displayName(state.activeUser)} — Bodyweight Goal</h3>
-    <div class="maxrow"><label>Start weight (lb)</label><input type="number" inputmode="decimal" value="${u.start??''}" onchange="setBW('start',this.value)"></div>
-    <div class="maxrow"><label>Goal weight (lb)</label><input type="number" inputmode="decimal" value="${u.goal??''}" onchange="setBW('goal',this.value)"></div>
-  </div>
-  <div class="card"><h3>${displayName(state.activeUser)} — Program Cycle</h3>
-    <div class="note" style="margin-bottom:10px">Currently on <b style="color:var(--ink)">Cycle ${u.cycle||1}</b>${u.prev?` — Cycle ${u.prev.cycle} archived ${u.prev.archivedOn||''}. Its numbers show as “Last cycle” on every exercise.`:'. Finish the 6 weeks, retest your maxes, then restart here.'}</div>
-    <div class="ex-actions"><button class="btn" id="cycleBtn" onclick="startNewCycle()">Start New Cycle</button></div>
-    <div class="note" style="margin-top:8px">Archives this cycle's logs for reference and clears the board back to Week 1. Bodyweight history and 1RMs carry over — update your maxes after retesting so the new cycle's targets rise with you.</div>
-  </div>
-  <div class="card"><h3>${displayName(state.activeUser)} — Edit Training Days</h3>
+  const edCard=isShane()?'':`<div class="card"><h3>${displayName(state.activeUser)} — Edit Training Days</h3>
     <div class="note" style="margin-bottom:10px">Add, rename, reorder or remove accessory exercises. The main lift (★) stays on the wave program but can be moved. Changes are per profile and sync like everything else.</div>
     <div class="seg" id="edDaySeg">${['sun','mon','tue','thu','fri'].map(d=>`<button class="${edDay===d?'on':''}" onclick="setEdDay('${d}')">${dayMeta(d).d}</button>`).join('')}</div>
     <div id="edList"></div>
@@ -1081,7 +1240,28 @@ function renderSetup(){
     </div>
     <div class="ex-actions"><button class="btn primary" onclick="edAdd()">Add Exercise</button><button class="btn" onclick="edReset()">Reset Day to Default</button></div>
     <div class="note" id="edMsg" style="margin-top:8px"></div>
+  </div>`;
+  el.innerHTML=`
+  <div class="card"><h3>Appearance</h3>
+    <div class="seg">${['system','light','dark'].map(t=>`<button class="${(state.theme||'system')===t?'on':''}" onclick="setTheme('${t}')">${t.charAt(0).toUpperCase()+t.slice(1)}</button>`).join('')}</div>
+    <div class="note" style="margin:12px 0 9px">Accent colour</div>
+    <div class="adots">${AX.map((x,i)=>`<button class="adot${(U().accent||0)===i?' on':''}" title="${x[0]}" style="background:linear-gradient(150deg,${x[1]},${x[2]})" onclick="setAccent(${i})"></button>`).join('')}</div>
   </div>
+  <div class="card"><h3>${displayName(state.activeUser)} — 1-Rep Maxes</h3>
+    <div class="note" style="margin-bottom:12px">Every main-lift target is calculated from these. Best estimates are fine; retest after week ${isShane()?10:6}.</div>
+    ${Object.keys(LIFT_NAMES).map(k=>`<div class="maxrow"><label>${LIFT_NAMES[k]}</label>
+      <input type="number" inputmode="decimal" placeholder="lb" value="${u.maxes[k]??''}" onchange="setMax('${k}',this.value)"></div>`).join('')}
+  </div>
+  <div class="card"><h3>${displayName(state.activeUser)} — Bodyweight Goal</h3>
+    <div class="maxrow"><label>Start weight (lb)</label><input type="number" inputmode="decimal" value="${u.start??''}" onchange="setBW('start',this.value)"></div>
+    <div class="maxrow"><label>Goal weight (lb)</label><input type="number" inputmode="decimal" value="${u.goal??''}" onchange="setBW('goal',this.value)"></div>
+  </div>
+  <div class="card"><h3>${displayName(state.activeUser)} — Program Cycle</h3>
+    <div class="note" style="margin-bottom:10px">Currently on <b style="color:var(--ink)">Cycle ${u.cycle||1}</b>${u.prev?` — Cycle ${u.prev.cycle} archived ${u.prev.archivedOn||''}. Its numbers show as “Last cycle” on every exercise.`:'. Finish the '+(isShane()?10:6)+' weeks, retest your maxes, then restart here.'}</div>
+    <div class="ex-actions"><button class="btn" id="cycleBtn" onclick="startNewCycle()">Start New Cycle</button></div>
+    <div class="note" style="margin-top:8px">Archives this cycle's logs for reference and clears the board back to Week 1. Bodyweight history and 1RMs carry over — update your maxes after retesting so the new cycle's targets rise with you.</div>
+  </div>
+  ${edCard}
   <div class="card"><h3>${displayName(state.activeUser)} — Plates &amp; Bar</h3>
     <div class="note" style="margin-bottom:10px">Used for the plate-loading breakdown under each barbell lift. Set your bar weight and the plates you actually have (per side, comma-separated).</div>
     <div class="maxrow"><label>Bar weight (lb)</label><input type="number" inputmode="decimal" value="${u.bar??DEFAULT_BAR}" onchange="setBar(this.value)"></div>
@@ -1102,7 +1282,7 @@ function renderSetup(){
     <div class="note" id="bkMsg" style="margin-top:8px"></div>
   </div>
   <div class="card"><h3>How the wave works</h3>
-    <div class="note">Weeks 1–2 build volume at 70–75%. Week 3 pushes strength at 80%. Week 4 is a deliberate deload — go light, move crisply, let recovery catch up. Weeks 5–6 go heavy at 85–90%. If a target feels harder than the listed RPE, cut 5–10 lb; if easier, add 5. Never grind reps in weeks 1–4.</div></div>`;
+    <div class="note">${isShane()?"Weeks 1–8 build from 65% up to ~82.5% of your 1RM as reps drop from 6s toward 2s. Week 9 is peak — one controlled heavy single plus light back-offs. Week 10 is a deload at 55–60%. Accessories use double progression: reach the top of the rep range, then add a little weight and start over.":"Weeks 1–2 build volume at 70–75%. Week 3 pushes strength at 80%. Week 4 is a deliberate deload — go light, move crisply, let recovery catch up. Weeks 5–6 go heavy at 85–90%. If a target feels harder than the listed RPE, cut 5–10 lb; if easier, add 5. Never grind reps in weeks 1–4."}</div></div>`;
   renderEditor();
 }
 function setMax(k,v){U().maxes[k]=v===''?null:Number(v);save();renderNav();renderDay();}
@@ -1293,11 +1473,10 @@ function allSessions(){
   out.sort((a,b)=>(b.cycle-a.cycle)||(b.week-a.week)||(a.dayId<b.dayId?1:-1));
   return out;
 }
-const DAY_FOR_LIFT={squat:'sun',bench:'mon',row:'tue',dead:'thu',ohp:'fri'};
 function mainTrend(liftKey){
-  const u=U();const dayId=DAY_FOR_LIFT[liftKey];const pts=[];
-  for(let w=1;w<=6;w++){
-    const rows=u.logs['w'+w+'-'+dayId+'-0']||[];
+  const u=U();const sl=liftSlot(liftKey);if(!sl)return [];const nW=isShane()?SHANE_WEEKS:6;const pts=[];
+  for(let w=1;w<=nW;w++){
+    const rows=u.logs['w'+w+'-'+sl[0]+'-'+sl[1]]||[];
     let best=0;rows.forEach(r=>{if(r&&r.done&&r.w&&r.r)best=Math.max(best,est1RM(r.w,r.r));});
     if(best)pts.push({w,v:Math.round(best)});
   }
@@ -1345,7 +1524,7 @@ function progTrends(){
 }
 function progVolume(){
   const u=U();const rows=[];
-  for(let w=1;w<=6;w++){
+  for(let w=1;w<=(isShane()?SHANE_WEEKS:6);w++){
     let vol=0;Object.keys(u.logs).forEach(k=>{if(k.indexOf('w'+w+'-')===0)(u.logs[k]||[]).forEach(r=>{if(r&&r.done&&r.w&&r.r)vol+=r.w*r.r;});});
     rows.push({w,vol:Math.round(vol)});
   }
@@ -1362,8 +1541,8 @@ function progVolume(){
 function progPRs(){
   const u=U();const prs=[];
   Object.keys(LIFT_NAMES).forEach(k=>{
-    const dayId=DAY_FOR_LIFT[k];let best=0,bw=0,br=0;
-    const scan=logs=>{if(!logs)return;Object.keys(logs).forEach(key=>{const m=key.match(/^w\d+-([a-z]+)-0$/);if(!m||m[1]!==dayId)return;(logs[key]||[]).forEach(r=>{if(r&&r.done&&r.w&&r.r){const e=est1RM(r.w,r.r);if(e>best){best=e;bw=r.w;br=r.r;}}});});};
+    const sl=liftSlot(k);if(!sl)return;let best=0,bw=0,br=0;
+    const scan=logs=>{if(!logs)return;Object.keys(logs).forEach(key=>{const m=key.match(/^w\d+-([a-z]+)-(.+)$/);if(!m||m[1]!==sl[0]||m[2]!==sl[1])return;(logs[key]||[]).forEach(r=>{if(r&&r.done&&r.w&&r.r){const e=est1RM(r.w,r.r);if(e>best){best=e;bw=r.w;br=r.r;}}});});};
     scan(u.logs);if(u.prev)scan(u.prev.logs);
     if(best)prs.push({n:LIFT_NAMES[k],e:Math.round(best),bw,br});
   });
@@ -1374,7 +1553,7 @@ function progPRs(){
 function progHistory(){
   const s=allSessions();
   if(!s.length)return `<div class="card"><div class="note">Your completed sessions will list here, newest first.</div></div>`;
-  const nm={sun:'Squat',mon:'Bench',tue:'Pull/Arms',thu:'Deadlift',fri:'Press'};
+  const nm=isShane()?{mon:'Lower A',tue:'Upper A',thu:'Lower B',fri:'Upper B'}:{sun:'Squat',mon:'Bench',tue:'Pull/Arms',thu:'Deadlift',fri:'Press'};
   return `<div class="card"><h3>Session History</h3>${s.map(x=>
     `<div class="histentry"><div class="ht"><span>Cycle ${x.cycle} · Week ${x.week} — ${nm[x.dayId]||x.dayId}</span><span style="color:var(--steel)">${Math.round(x.volume).toLocaleString()} lb</span></div>
      <div class="hs">${x.setsDone} sets completed</div></div>`).join('')}</div>`;
@@ -1385,12 +1564,14 @@ function progHistory(){
   renderUsers();renderNav();renderDay();
   const ok=await load();
   if(DEFAULT_SYNC_URL&&!state.syncUrl)state.syncUrl=DEFAULT_SYNC_URL;
+  seedShane();clampWeek();
   applyAppearance();
   state.day=map[new Date().getDay()];
   renderUsers();renderNav();renderDay();
   if(!ok)setChip('nostore');
   if(state.syncUrl){
     await cloudPull(state.activeUser);
+    seedShane();clampWeek();
     renderUsers();renderNav();renderDay();
     cloudPush();
   }
