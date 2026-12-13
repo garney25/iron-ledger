@@ -75,6 +75,28 @@
   .phlab b{color:var(--muted);font-weight:700}
   .phlab.on,.phlab.on b{color:var(--pink)}
   .plan-note{margin:0 2px 10px;font-weight:600;color:var(--pink)}
+  /* header: Iron Ledger-style week pills + day tabs */
+  .wkrow{display:flex;gap:6px;padding:14px 14px 4px;max-width:760px;margin:0 auto;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+  .wkrow::-webkit-scrollbar{display:none}
+  .wkp{flex:1 0 auto;min-width:38px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;padding:2px 0 4px;cursor:pointer;scroll-snap-align:center}
+  .wkp .n{width:38px;height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-weight:700;font-size:15px;color:var(--muted);background:var(--glass,var(--surface));border:1px solid var(--glass-brd,var(--line));box-shadow:var(--glass-hi,none);transition:transform .18s}
+  .wkp small{font-size:8px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  .wkp.on .n{color:#fff;background:linear-gradient(150deg,var(--pink),var(--pink-deep));border-color:transparent;transform:scale(1.08);box-shadow:0 10px 22px -8px var(--pink-deep)}
+  .wkp.on small{color:var(--pink)}
+  .dayrow{display:flex;gap:2px;max-width:760px;margin:6px auto 0;padding:2px 12px 0;border-bottom:1px solid var(--line)}
+  .dtab{flex:1;min-width:0;text-align:center;padding:9px 0 11px;cursor:pointer;position:relative;border:0;background:transparent}
+  .dtab .d{font-family:var(--disp);font-weight:700;font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--faint)}
+  .dtab .f{font-size:8px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-top:2px;white-space:nowrap}
+  .dtab.today .d{color:var(--pink-soft)}
+  .dtab.on .d{color:var(--text)}
+  .dtab.on .f{color:var(--pink)}
+  .dtab.on::after{content:"";position:absolute;left:24%;right:24%;bottom:-1px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--pink),var(--pink-deep))}
+  .dtab .dot{width:4px;height:4px;border-radius:50%;background:var(--done);margin:4px auto 0;visibility:hidden}
+  .dtab.done .dot{visibility:visible}
+  .hero .phase{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .hero .phase .wl{font-size:12.5px;font-weight:700;letter-spacing:.02em;color:var(--pink)}
+  .hero .phase .wc{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .hero .sess{margin-top:12px;padding:0;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   .coretxt{min-height:58px;margin-top:2px}
   .wk.deload.on{background:var(--gold);border-color:var(--gold)}
   .wk.deload.on .n,.wk.deload.on small{color:#231018}
@@ -409,8 +431,8 @@
   </div>
 </header>
 
-<div class="weeks" id="weeks"></div>
-<div class="week" id="week"></div>
+<div class="wkrow" id="weeks"></div>
+<div class="dayrow" id="week"></div>
 
 <div class="view on wrap" id="view-train"></div>
 
@@ -825,27 +847,26 @@ function setsCount(e){return e.fixedSets?e.sets:adjSets(e.sets);}
 
 /* ================= WEEK / DAY STRIPS ================= */
 function renderWeeks(){
-  const host=$("#weeks");host.innerHTML="";
+  const host=$("#weeks");host.innerHTML="";let onBtn=null;
   WEEKS.forEach(w=>{
-    if((w.n-1)%6===0)[0,1].forEach(j=>{const ph=PHASES[phaseOf(w.n)-1+j];const lab=el("div","phlab"+(ph.n===phaseOf(S.week)?" on":""));
-      lab.innerHTML=`<b>Phase ${ph.n}</b> · ${ph.name}`;host.appendChild(lab);});
-    const b=el("button","wk"+(w.n===S.week?" on":""));
+    const b=el("button","wkp"+(w.n===S.week?" on":""));
     b.innerHTML=`<div class="n">${w.n}</div><small>${w.short}</small>`;
+    b.title=`Week ${w.n} · Phase ${w.phase} · ${w.phaseName}`;
     b.onclick=()=>{S.week=w.n;save();renderAll();window.scrollTo({top:0,behavior:"smooth"});};
+    if(w.n===S.week)onBtn=b;
     host.appendChild(b);
   });
+  if(onBtn)requestAnimationFrame(()=>{const l=onBtn.offsetLeft-(host.clientWidth-onBtn.offsetWidth)/2;host.scrollLeft=Math.max(0,l);});
 }
 function dayDone(day){return !!S.done[doneKey(day)];}
 function renderWeek(){
   const w=$("#week");w.innerHTML="";
   const today=JS_TO_KEY[new Date().getDay()];
   ORDER.forEach(day=>{
-    const pill=el("button","day-pill");
-    if(day===today)pill.classList.add("today");
-    if(day===S.day)pill.classList.add("active");
-    pill.innerHTML=`<div class="dow">${DOW[day]}</div><div class="lbl">${SHORT[day]}</div>${dayDone(day)?'<span class="dot"></span>':''}`;
-    pill.onclick=()=>{S.day=day;save();renderWeek();renderTrain();window.scrollTo({top:0,behavior:"smooth"});};
-    w.appendChild(pill);
+    const t=el("button","dtab"+(day===S.day?" on":"")+(day===today?" today":"")+(dayDone(day)?" done":""));
+    t.innerHTML=`<div class="d">${DOW[day]}</div><div class="f">${SHORT[day]}</div><div class="dot"></div>`;
+    t.onclick=()=>{S.day=day;save();renderWeek();renderTrain();window.scrollTo({top:0,behavior:"smooth"});};
+    w.appendChild(t);
   });
 }
 
@@ -870,13 +891,11 @@ function renderTrain(){
   let metaChips="";
   if(p.type==="lift")metaChips=`<div class="meta"><span class="chip"><b>${effectiveEx(day).length}</b> exercises</span><span class="chip">Week <b>${S.week}</b> · Phase ${W.phase}</span>${S.cycle>1?`<span class="chip">Cycle <b>${S.cycle}</b></span>`:''}</div>`;
   hero.innerHTML=`<div class="eyebrow">${esc(p.eyebrow)}</div><h2>${esc(p.title)}</h2><div class="focus">${esc(p.focus)}</div>${metaChips}`;
+  const ph=el("div","phase");
+  ph.innerHTML=`<div class="wl">Week ${S.week} · ${esc(W.phaseName)}${p.type==="lift"?" · "+W.rpe:""}</div><div class="wc">${esc(p.note&&p.type!=="lift"?p.note:W.cue)}</div>`;
+  hero.appendChild(ph);
+  hero.appendChild(progressBar(day));
   root.appendChild(hero);
-
-  root.appendChild(progressBar(day));
-
-  const wb=el("div","weekbanner");
-  wb.innerHTML=`<div class="wl">Week ${S.week} · ${esc(W.phaseName)}${p.type==="lift"?" · "+W.rpe:""}</div><div class="wc">${esc(p.note&&p.type!=="lift"?p.note:W.cue)}</div>`;
-  root.appendChild(wb);
 
   if(p.warmup)root.appendChild(checklistBlock("Warm-Up · Mobility",p.warmup,day,"wu"));
 
