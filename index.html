@@ -665,6 +665,14 @@ const G_COND={
 };
 const G_REST_MOB=['Walk — aim for 8–10k steps through the day','Cat-cow — 10','90/90 hip switches — 8/side','Thoracic rotations — 8/side','Couch stretch — 45s/side','Dead hang — 2 × 30s'];
 const LEAN_PROGRAM=[
+ {id:'sun',d:'Sun',focus:'Lower A · Squat',rest:false,warmup:S_MON_WU,cooldown:S_MON_CD,ex:[
+   {id:'0',n:'Back Squat',main:'squat',rest:180},
+   {id:'1',n:'Romanian Deadlift',s:3,r:'8–10',rest:120},
+   {id:'2',n:'Bulgarian Split Squat',s:3,r:'8–10 / leg',rest:90},
+   {id:'3',n:'Leg Extension',s:3,r:'12–15',rest:75},
+   {id:'4',n:'Seated Leg Curl',s:3,r:'10–12',rest:75},
+   {id:'5',n:'Standing Calf Raise',s:3,r:'12–15',rest:60},
+   {id:'6',n:'Weighted Cable Crunch',s:3,r:'12–15',rest:60}]},
  {id:'mon',d:'Mon',focus:'Upper A · Bench',rest:false,warmup:S_TUE_WU,cooldown:S_TUE_CD,ex:[
    {id:'0',n:'Barbell Bench Press',main:'bench',rest:180},
    {id:'1',n:'Barbell Bent-Over Row',s:4,r:'6–8',rest:120},
@@ -692,15 +700,7 @@ const LEAN_PROGRAM=[
    {id:'5',n:'Reverse Pec Deck',s:3,r:'12–15',rest:60},
    {id:'6',n:'Overhead Triceps Extension',s:2,r:'10–15',rest:60},
    {id:'7',n:'Hammer Curls',s:2,r:'10–12',rest:60}]},
- {id:'sat',d:'Sat',focus:'Class day',rest:true,rkind:'class'},
- {id:'sun',d:'Sun',focus:'Lower A · Squat',rest:false,warmup:S_MON_WU,cooldown:S_MON_CD,ex:[
-   {id:'0',n:'Back Squat',main:'squat',rest:180},
-   {id:'1',n:'Romanian Deadlift',s:3,r:'8–10',rest:120},
-   {id:'2',n:'Bulgarian Split Squat',s:3,r:'8–10 / leg',rest:90},
-   {id:'3',n:'Leg Extension',s:3,r:'12–15',rest:75},
-   {id:'4',n:'Seated Leg Curl',s:3,r:'10–12',rest:75},
-   {id:'5',n:'Standing Calf Raise',s:3,r:'12–15',rest:60},
-   {id:'6',n:'Weighted Cable Crunch',s:3,r:'12–15',rest:60}]}];
+ {id:'sat',d:'Sat',focus:'Class day',rest:true,rkind:'class'}];
 /* Form cues, muscles and swap options — written for Iron Ledger */
 const EXINFO={
  'back squat':{m:'Quads · glutes · adductors',c:['Brace hard before you unrack, bar over mid-foot','Sit down between your hips, knees track over toes','Drive up chest-first, keep the brace to the top'],alt:['Safety Bar Squat','Hack Squat','Goblet Squat']},
@@ -861,7 +861,7 @@ function dayStats(wk,dayId){
 }
 function fmtDur(ms){const m=Math.max(0,Math.round(ms/60000));return m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':m+' min';}
 function dayPRs(wk,dayId){let n=0;dayEx(dayId).forEach(ex=>{const k='w'+wk+'-'+dayId+'-'+ex.id;try{if(keyHasPR(dayId,ex.id,k))n++;}catch(e){}});return n;}
-const TRAIN_DAYS=['mon','wed','fri','sun'];
+const TRAIN_DAYS=['sun','mon','wed','fri'];
 function weekDone(wk){return TRAIN_DAYS.filter(d=>dayDone(wk,d)).length;}
 function blockDone(){let n=0;for(let w=1;w<=G_WEEKS;w++)n+=weekDone(w);return n;}
 function weekCard(){
@@ -1021,7 +1021,7 @@ function progBlock(){
   const cur=state.week;const bars=[];
   for(let w=1;w<=G_WEEKS;w++){const pct=G_PCT.squat[w-1];const h=Math.round(16+54*(pct-55)/35);const dn=weekDone(w);
     bars.push(`<div class="bk-col${w===cur?' on':''}" onclick="setWeek(${w});switchView('train')"><div class="bk-bar-w"><div class="bk-bar${w===4?' dl':''}" style="height:${h}px"></div></div><div class="bk-n">W${w}</div><div class="bk-l">${G_LABELS[w-1]}</div><div class="bk-d">${dn}/4</div></div>`);}
-  const sched=[['Mon','Upper A · Bench'],['Tue','Class · no lifting'],['Wed','Lower B · Deadlift'],['Thu','Class · no lifting'],['Fri','Upper B · Press'],['Sat','Class · no lifting'],['Sun','Lower A · Squat']];
+  const sched=[['Sun','Lower A · Squat'],['Mon','Upper A · Bench'],['Tue','Class · no lifting'],['Wed','Lower B · Deadlift'],['Thu','Class · no lifting'],['Fri','Upper B · Press'],['Sat','Class · no lifting']];
   return `<div class="card"><h3>Your 8-Week Block</h3><div class="note" style="margin-bottom:10px">Week ${cur} of 8 · ${blockDone()} of 32 sessions done. Taller bars mean heavier main lifts. Tap a week to open it.</div>
     <div class="bk-row">${bars.join('')}</div></div>
     <div class="card"><h3>Weekly Rhythm</h3>${sched.map(s=>`<div class="prrow"><span>${s[0]}</span><span${s[1].startsWith('Class')?'':' style="color:var(--ink);font-weight:700"'}>${s[1]}</span></div>`).join('')}</div>`;
@@ -1888,7 +1888,7 @@ function renderSetup(){
   const u=U();
   const edCard=isShane()?'':`<div class="card"><h3>${displayName(state.activeUser)} — Edit Training Days</h3>
     <div class="note" style="margin-bottom:10px">Add, rename, reorder or remove accessory exercises. The main lift (★) stays on the 8-week wave but can be moved. Changes are per profile and sync like everything else.</div>
-    <div class="seg" id="edDaySeg">${['mon','wed','fri','sun'].map(d=>`<button class="${edDay===d?'on':''}" onclick="setEdDay('${d}')">${dayMeta(d).d}</button>`).join('')}</div>
+    <div class="seg" id="edDaySeg">${['sun','mon','wed','fri'].map(d=>`<button class="${edDay===d?'on':''}" onclick="setEdDay('${d}')">${dayMeta(d).d}</button>`).join('')}</div>
     <div id="edList"></div>
     <div class="edfield">
       <input class="nm" id="edNewName" placeholder="New exercise name">
