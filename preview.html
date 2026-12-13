@@ -310,6 +310,9 @@ svg text{font-family:var(--body)}
 .clipbox{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;margin:2px 0 6px}
 .clipbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .clipsrc{font-size:12px;color:var(--ink-faint);margin-bottom:8px}
+.demobtn{flex:none;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--accent);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.chkclip{padding:4px 0 6px}
+.demoline{margin:8px 8px 4px 0}
 .swapbox{margin:10px 0 0;display:flex;flex-direction:column;gap:6px}
 .swapopt{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:13px;cursor:pointer}
 .swapopt.on{border-color:var(--accent);color:var(--accent)}
@@ -734,8 +737,16 @@ const EXINFO={
 };
 function exInfo(name){return EXINFO[(name||'').toLowerCase()]||null;}
 const EXCLIP={'back squat':['-bJIpOq-LWk','NASM'],'romanian deadlift':['xgusDooVfKU','NASM'],'bulgarian split squat':['hbw7hdyOpq0','NASM'],'leg extension':['4ZDm5EbiFI8','PureGym'],'seated leg curl':['_2Kd0d-JEUM','NASM'],'standing calf raise':['Zep-wKHWkNM','PureGym'],'weighted cable crunch':['3qjoXDTuyOE','Bodybuilding.com'],'barbell bench press':['CayG6UYqL8g','NASM'],'barbell bent-over row':['bm0_q9bR_HA','NASM'],'incline dumbbell press':['_NrQUYg7Nlc','NASM'],'lat pulldown':['JGeRYIZdojU','PureGym'],'dumbbell lateral raise':['XPPfnSEATJA','NASM'],'cable triceps pushdown':['LXkCrxn3caQ','PureGym'],'dumbbell biceps curl':['cBSD6mQIPQk','Nuffield Health'],'conventional deadlift':['yPqv3ejnZvc','NASM'],'leg press':['q4W4_VJbKW0','PureGym'],'barbell hip thrust':['pUdIL5x0fWg','Nuffield Health'],'lying leg curl':['lUH80pneL5w','NASM'],'walking lunges':['mAgbXQdd4LM','PureGym'],'seated calf raise':['3ZRe_QpvRPg','PureGym'],'hanging leg raise':['Yrtvs-nEnk0','PureGym'],'overhead press':['cGnhixvC8uA','NASM'],'pull-ups (assisted if needed)':['9yVGh3XbJ34','NASM'],'incline machine chest press':['ig0NyNlSce4','ScottHermanFitness'],'seated cable row':['0R9ZQd3aM6s','NASM'],'cable lateral raise':['Z5FA9aq3L6A','PureGym'],'reverse pec deck':['xWEtTqJxRbk','Matrix Fitness'],'overhead triceps extension':['9wxRhONFsRA','PureGym'],'hammer curls':['CFBZ4jN1CMI','NASM']};
-function exClip(name){const c=EXCLIP[(name||'').toLowerCase()];if(!c||!/^[A-Za-z0-9_-]{11}$/.test(c[0]))return '';
+function clipHtml(c,name){if(!c||!/^[A-Za-z0-9_-]{11}$/.test(c[0]))return '';
   return `<div class="clipbox"><iframe src="https://www.youtube-nocookie.com/embed/${c[0]}?autoplay=1&mute=1&loop=1&playlist=${c[0]}&playsinline=1&rel=0&modestbranding=1" title="${esc(name)} demo" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div class="clipsrc">Demo video: ${esc(c[1])}, on YouTube</div>`;}
+function exClip(name){return clipHtml(EXCLIP[(name||'').toLowerCase()],name);}
+const WUCLIP={'arm circles':['qTqZlubL2QU','U.S. Forces Fitness'],'band pull-aparts':['B_VkNQS5YLs','NASM'],'band external rotations':['y8WKcz0vqzg','Mass General Orthopaedics'],'scapular push-ups':['WDIpL0pjun0','NASM'],'thoracic rotations':['QWwiOHexU8I','The Active Life'],'gentle thoracic rotation':['QWwiOHexU8I','The Active Life'],'wall slides':['Eaj_NG5_hIo','British Elbow and Shoulder Society'],'light cable rows':['0R9ZQd3aM6s','NASM'],'doorway chest stretch':['M850sCj9LHQ','Medbridge'],'cross-body rear shoulder':['swvXpKN832E','[P]rehab'],'cross-body shoulder':['swvXpKN832E','[P]rehab'],'overhead triceps':['_IOHtPSYGbk','React Physical Therapy'],'lat stretch':['Vko-SJok-fk','Cleveland Clinic'],'overhead lat stretch':['Vko-SJok-fk','Cleveland Clinic'],'gentle thoracic extension':['SQF-0s1CckA','[P]rehab'],'neck side stretch':['tu9xdU2N9ao','Rehab My Patient'],'cat-cow':['TK6tM059e8o','Foothills Sports Medicine'],'bird dogs':['ZdAHe9_HeEw','NASM'],'glute bridges':['Z3cY3d3BBo4','NASM'],'hip hinges with dowel':['ctMrDzw8LYQ','Champion Physical Therapy'],"world's greatest stretch":['-CiWQ2IvY34','Squat University'],'leg swings':['difYoBtZi2s','PureGym'],'leg swings front/back':['difYoBtZi2s','PureGym'],'lateral leg swings':['64FhHrDsTeg','The Active Life'],'bodyweight reverse lunges':['lKhZvT_NkOs','NASM'],'ankle rocks':['WBD8DJ2du8I','Resilience Physiotherapy'],'half-kneeling hip flexor':['bnVfloe6yTo','Pursuit Fitness'],'supine hamstring':['q4N8QxQPYDw','Mass General Orthopaedics'],'figure-four glute':['2VE_NLcNMvQ','AskDoctorJo'],'adductor rock-backs':['yF8o6I6aSZg','Mike Reinold'],'standing quad':['j-KreYRNOCc','Mass General Orthopaedics'],'standing quad stretch':['j-KreYRNOCc','Mass General Orthopaedics'],"child's pose":['_ZX_zTOBgp8','NASM'],'scapular pull-ups / depressions':['XIkPI-_80r4','Perform 360'],'light lateral raises':['XPPfnSEATJA','NASM'],'light band face pulls':['hbo-nSIEmXo','The Active Life'],'wrist flexor & extensor':['_uINTR_7X-g','Baptist Health'],'90/90 hip switches':['m51AZSXMvEA','The Active Life'],'bodyweight squats':['nfX7IFK9UNI','NASM'],'wall calf stretch':['tUA4MO1kXV8','The Running PTs'],'seated hamstring':['u55F2jOzBVI','Mass General Hospital'],'rowing':['6_eLpWiNijE','PureGym'],'kettlebell swing':['r777bo9KuY4','NASM'],'farmer carry':['8OtwXwrJizk','PureGym']};
+const G_CONDCLIP={mon:[['Rowing','rowing']],fri:[['Kettlebell swing','kettlebell swing'],['Farmer carry','farmer carry']]};
+function wuKey(w){return String(w||'').split(' \u2014 ')[0].trim().toLowerCase();}
+function gChkList(arr,wk,dayId,prefix){
+  return (arr||[]).map((w,i)=>{const k='w'+wk+'-'+dayId+'-'+prefix+i;const on=U().checks[k];const c=WUCLIP[wuKey(w)];const hid='d-'+prefix+i;const op=c&&openHow.has(hid);
+    return `<div class="chk${on?' on':''}" onclick="toggleCheck('${k}')"><div class="box">${on?'\u2713':''}</div><div class="chk-ico">${wuIconFor(w)}</div><div class="txt">${esc(w)}</div>${c?`<button class="demobtn" onclick="event.stopPropagation();toggleHow('${hid}')">${op?'Hide':'Demo'}</button>`:''}</div>${op?`<div class="chkclip">${clipHtml(c,wuKey(w))}</div>`:''}`;}).join('');
+}
 function isLean(){return !isShane();}
 function nWeeks(){return isShane()?SHANE_WEEKS:G_WEEKS;}
 function mainScheme(lift,week){return isShane()?shaneScheme(lift,week):gScheme(lift,week);}
@@ -909,7 +920,7 @@ function renderDayLean(){
     el.innerHTML=gTop('Class day',G_DAYNAME[day.id]+' · no lifting · week '+wk+' of 8',[`<span>Protein <b>${p?'about '+p+' g':'set your weight'}</b></span>`])+weekCard()+
      `<div class="card"><div class="note">School gets your energy today. Take an easy walk, eat ${p?('about '+p+' g of'):'plenty of'} protein, and sleep 7–9 hours. Muscle grows on days like this.</div></div>`+
      moveCard(day)+
-     `<div class="card"><h3>Optional 10-minute stretch <span class="sub" style="color:var(--accent)">${cd}/${cds.length}</span></h3>`+chkList(cds,wk,day.id,'cd')+`</div>`;
+     `<div class="card"><h3>Optional 10-minute stretch <span class="sub" style="color:var(--accent)">${cd}/${cds.length}</span></h3>`+gChkList(cds,wk,day.id,'cd')+`</div>`;
     return;
   }
   const _fp=day.focus.split('·').map(x=>x.trim());const _eye=_fp[0]||'';const _title=_fp[1]||day.focus;
@@ -919,7 +930,7 @@ function renderDayLean(){
   if(wk===4)html+=`<div class="card" style="padding:11px 14px;display:flex;align-items:center;gap:10px"><span class="deload-badge">Easy week</span><span class="note" style="flex:1">Lighter on purpose: one fewer set on the extras and an easy finisher, so weeks 5 to 8 can go heavier.</span></div>`;
   if(wk===8)html+=`<div class="card" style="padding:11px 14px;display:flex;align-items:center;gap:10px"><span class="deload-badge" style="background:var(--accent);color:var(--accent-ink)">Heavy week</span><span class="note" style="flex:1">One heavy set, then two lighter sets. Stop each set before it turns into a grind.</span></div>`;
   const wus=day.warmup||[];const wuDone=wus.filter((w,i)=>U().checks['w'+wk+'-'+day.id+'-wu'+i]).length;
-  html+=`<div class="card${warmOpen?'':' collapsed'}" id="warmCard"><h3 class="collap-h" onclick="toggleWarm()">Warm-up <span class="sub">${wuDone}/${wus.length}</span><span class="chev">▼</span></h3><div class="collap-body">`+chkList(wus,wk,day.id,'wu')+`</div></div>`;
+  html+=`<div class="card${warmOpen?'':' collapsed'}" id="warmCard"><h3 class="collap-h" onclick="toggleWarm()">Warm-up <span class="sub">${wuDone}/${wus.length}</span><span class="chev">▼</span></h3><div class="collap-body">`+gChkList(wus,wk,day.id,'wu')+`</div></div>`;
   html+='<div class="exlist">';
   dayEx(day.id).forEach(ex=>{
     const id=ex.id;const key=logKey(id);const rows=U().logs[key]||[];const isMain=!!ex.main;
@@ -961,11 +972,11 @@ function renderDayLean(){
   html+='</div>';
   const cond=G_COND[day.id];
   if(cond){const ck='w'+wk+'-'+day.id+'-cond0';const on=U().checks[ck];
-    html+=`<div class="card"><h3>Finisher</h3><div class="chk${on?' on':''}" onclick="toggleCheck('${ck}')"><div class="box">${on?'✓':''}</div><div class="chk-ico">${wuIconFor(cond.n)}</div><div class="txt"><b style="color:var(--ink)">${esc(cond.n)}</b><br>${esc(cond.w[wk-1])}</div></div>
+    html+=`<div class="card"><h3>Finisher</h3><div class="chk${on?' on':''}" onclick="toggleCheck('${ck}')"><div class="box">${on?'✓':''}</div><div class="chk-ico">${wuIconFor(cond.n)}</div><div class="txt"><b style="color:var(--ink)">${esc(cond.n)}</b><br>${esc(cond.w[wk-1])}</div></div>${(G_CONDCLIP[day.id]||[]).map(([lb,key],j)=>{const hid='d-cond'+j;const op=openHow.has(hid);return `<button class="btn demoline" onclick="toggleHow('${hid}')">${op?'Hide '+lb.toLowerCase()+' demo':lb+' demo'}</button>${op?clipHtml(WUCLIP[key],key):''}`;}).join('')}
       <div class="note" style="margin-top:6px">Do it after lifting. Hard means you can only get a few words out.</div></div>`;}
   html+=moveCard(day);
   const cds=day.cooldown||[];const cdDone=cds.filter((f,i)=>U().checks['w'+wk+'-'+day.id+'-cd'+i]).length;
-  html+=`<div class="card${cdOpen?'':' collapsed'}" id="cdCard"><h3 class="collap-h" onclick="toggleCd()">Cool-down <span class="sub">${cdDone}/${cds.length}</span><span class="chev">▼</span></h3><div class="collap-body">`+chkList(cds,wk,day.id,'cd')+`</div></div>`;
+  html+=`<div class="card${cdOpen?'':' collapsed'}" id="cdCard"><h3 class="collap-h" onclick="toggleCd()">Cool-down <span class="sub">${cdDone}/${cds.length}</span><span class="chev">▼</span></h3><div class="collap-body">`+gChkList(cds,wk,day.id,'cd')+`</div></div>`;
   html+=summaryCard(wk,day);
   html+=`<div class="hint">Tap an exercise to open it, enter the weight and reps, then tap Done.</div>`;
   el.innerHTML=html;
