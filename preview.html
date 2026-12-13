@@ -325,6 +325,10 @@ svg text{font-family:var(--body)}
 .bk-d{font-size:9.5px;color:var(--ink-dim);margin-top:1px}
 body[data-user="shane"] .g-only{display:none}
 body:not([data-user="shane"]) .s-only{display:none}
+body[data-user="garney"] #progressContent .seg button{padding:9px 4px;letter-spacing:0;font-size:11px}
+body[data-user="garney"] .edrow>div{min-width:0}
+body[data-user="garney"] .edfield input{min-width:0;width:100%;box-sizing:border-box}
+body[data-user="garney"] .ex.main-lift .ex-head .nm{font-size:18px;overflow-wrap:anywhere}
 </style>
 </head>
 <body data-user="garney">
@@ -1240,7 +1244,7 @@ function renderNav(){
   document.getElementById('weeks').innerHTML=chips;
   document.getElementById('days').innerHTML=activeProgram().map(p=>
     `<div class="day${p.rest?' rest':''}${p.id===state.day?' on':''}${dayDone(state.week,p.id)?' done':''}" onclick="setDay('${p.id}')">
-      <div class="d">${p.d}</div><div class="f">${p.rest?'rest':esc(p.focus.split('·')[1]||p.focus)}</div><div class="dot"></div></div>`).join('');
+      <div class="d">${p.d}</div><div class="f">${p.rest?(p.rkind==='class'?'class':'rest'):esc(p.focus.split('·')[1]||p.focus)}</div><div class="dot"></div></div>`).join('');
   renderSess();
 }
 function sessCounts(){
