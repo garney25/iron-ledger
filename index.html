@@ -1073,13 +1073,14 @@ function fcScoreGen(cfg,c,prev){
 }
 /* ---- UI ---- */
 let fcLm=null,fcS=null;
-async function fcLoadModel(){
+async function fcLoadModel(cpu){
   if(fcLm)return fcLm;
   const base=new URL('fc/',location.href).href;
   const m=await import(base+'vision_bundle.mjs');
   const fs=await m.FilesetResolver.forVisionTasks(base+'wasm');
   const opt=d=>({baseOptions:{modelAssetPath:base+'pose_landmarker_lite.task',delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:0.5,minTrackingConfidence:0.5});
-  try{fcLm=await m.PoseLandmarker.createFromOptions(fs,opt('GPU'));}catch(e){fcLm=await m.PoseLandmarker.createFromOptions(fs,opt('CPU'));}
+  if(cpu){fcLm=await m.PoseLandmarker.createFromOptions(fs,opt('CPU'));fcLm.__cpu=1;return fcLm;}
+  try{fcLm=await m.PoseLandmarker.createFromOptions(fs,opt('GPU'));}catch(e){fcLm=await m.PoseLandmarker.createFromOptions(fs,opt('CPU'));fcLm.__cpu=1;}
   return fcLm;
 }
 /* saved sets: kept only on this phone (IndexedDB), newest FC_KEEP kept */
@@ -1191,7 +1192,7 @@ function fcLoop(){
   if(v&&v.readyState>=2&&v.currentTime!==fcS.lastVT&&fcLm){
     fcS.lastVT=v.currentTime;
     if(v.videoWidth&&v.videoWidth!==fcS.vw)fcSize();
-    let res=null;try{res=fcLm.detectForVideo(v,performance.now());}catch(e){}
+    let res=null;try{res=fcLm.detectForVideo(v,performance.now());fcS.okDet=1;}catch(e){if(!fcS.okDet&&!fcLm.__cpu&&!fcS.cpuSwap){fcS.cpuSwap=1;const old=fcLm;fcLm=null;try{old.close();}catch(_){ }fcLoadModel(true).catch(()=>{});}}
     const lm=res&&res.landmarks&&res.landmarks[0];
     const t=fcS.file?v.currentTime:(performance.now()-fcS.t0)/1000;
     const f=lm?fcFeatures(lm,v.videoWidth,v.videoHeight,fcS.side):null;
