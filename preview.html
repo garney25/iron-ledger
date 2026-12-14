@@ -2806,7 +2806,7 @@ function histRate(x){
   for(const p of activeProgram()){for(const e of dayEx(p.id)){const nm=(!e.main&&swapName(e.id))||e.n;if(re.test(nm)){hit={d:p.id,id:e.id};break;}}if(hit)break;}
   if(!hit){document.title='FCTEST no exercise';return;}
   setDay(hit.d);fcOpen(hit.id);
-  const b=await (await fetch(fv)).blob();const u=URL.createObjectURL(b);fcStart(true,u);document.title='FCTEST started';
+  let u=fv;try{const b=await (await fetch(fv)).blob();u=URL.createObjectURL(b);}catch(e){document.getElementById('fcVid').crossOrigin='anonymous';}fcStart(true,u);document.title='FCTEST started '+(u===fv?'direct':'blob');
  }catch(e){document.title='FCTEST err '+e.message;}},1500);})();
 </script></body>
 </html>
