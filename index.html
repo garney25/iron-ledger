@@ -333,8 +333,12 @@ svg text{font-family:var(--body)}
 .fc-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;text-align:center}
 .fc-sum b{display:block;font-size:22px;color:var(--ink)}.fc-sum span{font-size:12px;color:var(--ink-faint)}
 .fc-reptable{display:grid;gap:6px;margin-top:6px}
-.fc-rep{display:grid;grid-template-columns:auto auto 1fr;gap:2px 10px;font-size:13px;align-items:baseline;border-top:1px solid var(--line,#2a2b38);padding-top:6px}
+.fc-rep{display:grid;grid-template-columns:auto auto 1fr auto;gap:2px 10px;font-size:13px;align-items:baseline;border-top:1px solid var(--line,#2a2b38);padding-top:6px}
 .fc-rep b{color:var(--ink)}.fc-repnote{grid-column:1/-1;color:var(--ink-faint)}
+.fc-jump{background:none;border:1px solid var(--line,#2a2b38);color:var(--accent);border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:700}
+.fc-save{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--ink)}.fc-save input{width:18px;height:18px;flex:0 0 auto}
+.fc-past{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line,#2a2b38);padding:8px 0}.fc-past>div{flex:1;min-width:0}.fc-past b{display:block;color:var(--ink);font-size:14px}.fc-past span{font-size:12px;color:var(--ink-faint)}.fc-past .btn{flex:0 0 auto}
+.fc-replay video{width:100%;max-height:60vh;border-radius:10px;background:#000;display:block;margin-bottom:6px}
 .clipsrc{font-size:12px;color:var(--ink-faint);margin-bottom:8px}
 .demobtn{flex:none;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--accent);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .chkclip{padding:4px 0 6px}
@@ -778,11 +782,7 @@ const FC_LIFTS={
   dead:{label:'Deadlift',tips:['Prop the phone side-on to you, about knee to hip height, 2 to 3 metres away.','Keep your whole body and the bar in the picture.','Good light helps. Avoid a bright window behind you.'],live:'Hip angle'},
   row:{label:'Row',tips:['Prop the phone side-on to you, about hip height, 2 to 3 metres away.','Keep your whole body in the picture, arms included.','Good light helps. Avoid a bright window behind you.'],live:'Elbow angle'}
 };
-function fcType(name){const n=String(name||'').toLowerCase();
-  if(n==='back squat')return 'squat';
-  if(n==='conventional deadlift')return 'dead';
-  if(/bent-over row|^barbell row$|dumbbell row/.test(n))return 'row';
-  return '';}
+function fcType(name){return fcFam(String(name||'').toLowerCase());}
 /* geometry on pixel coordinates */
 function fcAng(a,b,c){const v1x=a.x-b.x,v1y=a.y-b.y,v2x=c.x-b.x,v2y=c.y-b.y;const d=Math.hypot(v1x,v1y)*Math.hypot(v2x,v2y);if(!d)return 180;
   return Math.acos(Math.max(-1,Math.min(1,(v1x*v2x+v1y*v2y)/d)))*180/Math.PI;}
@@ -790,16 +790,23 @@ function fcFromVert(top,bot){return Math.atan2(Math.abs(top.x-bot.x),Math.abs(bo
 /* pick the side facing the camera and build one frame of features */
 const FC_IDX={L:{sh:11,el:13,wr:15,hp:23,kn:25,an:27},R:{sh:12,el:14,wr:16,hp:24,kn:26,an:28}};
 function fcFeatures(lm,W,H,prevSide){
-  if(!lm||lm.length<29)return null;
+  if(!lm||lm.length<33)return null;
   const vis=s=>['sh','hp','kn','an','el','wr'].reduce((a,k)=>a+(lm[FC_IDX[s][k]].visibility||0),0);
   const vl=vis('L'),vr=vis('R');let side=vl>=vr?'L':'R';
   if(prevSide&&side!==prevSide&&Math.abs(vl-vr)<0.6)side=prevSide;
-  const I=FC_IDX[side];const P=k=>({x:lm[I[k]].x*W,y:lm[I[k]].y*H,v:lm[I[k]].visibility||0});
-  const sh=P('sh'),el=P('el'),wr=P('wr'),hp=P('hp'),kn=P('kn'),an=P('an');
+  const Q=i=>({x:lm[i].x*W,y:lm[i].y*H,v:lm[i].visibility||0});
+  const I=FC_IDX[side],I2=FC_IDX[side==='L'?'R':'L'];const P=k=>Q(I[k]);
+  const sh=P('sh'),el=P('el'),wr=P('wr'),hp=P('hp'),kn=P('kn'),an=P('an'),ft=Q(side==='L'?31:32);
   const minVis=Math.min(sh.v,hp.v,kn.v,an.v);
   const thigh=Math.hypot(kn.x-hp.x,kn.y-hp.y)||1,shin=Math.hypot(an.x-kn.x,an.y-kn.y)||1;
+  const K=fcAng(hp,kn,an);const hp2=Q(I2.hp),kn2=Q(I2.kn),an2=Q(I2.an);
+  const K2=Math.min(hp2.v,kn2.v,an2.v)>0.4?fcAng(hp2,kn2,an2):null;
+  const shL=Q(11),shR=Q(12),wrL=Q(15),wrR=Q(16),sw=Math.abs(shL.x-shR.x);
   return {side,ok:minVis>0.5,armOk:Math.min(el.v,wr.v)>0.4,
-    K:fcAng(hp,kn,an),H:fcAng(sh,hp,kn),E:fcAng(sh,el,wr),T:fcFromVert(sh,hp),
+    v:{sh:sh.v,el:el.v,wr:wr.v,hp:hp.v,kn:kn.v,an:an.v,ft:ft.v},
+    K,H:fcAng(sh,hp,kn),E:fcAng(sh,el,wr),T:fcFromVert(sh,hp),
+    Km:K2!=null?Math.min(K,K2):K,S:fcAng(hp,sh,el),A:fcAng(kn,an,ft),U:fcFromVert(sh,el),
+    WX:sw>W*0.03&&wrL.v>0.4&&wrR.v>0.4?Math.abs(wrL.x-wrR.x)/sw:null,
     thighA:Math.atan2(kn.y-hp.y,Math.abs(kn.x-hp.x)||0.001)*180/Math.PI, /* above 0 = hip above knee */
     barOff:Math.abs(wr.x-an.x)/shin,thigh,pts:{sh,el,wr,hp,kn,an}};
 }
@@ -837,7 +844,7 @@ function fcAnalyzer(lift){
   };
   A.finish=function(){const c=A.pending;if(!c)return null;A.pending=null;
     if(c.tUp!=null&&c.tUp<0.25)return null; /* too fast to be a real rep: tracking glitch */
-    const r=fcScore(lift,c,A.reps);A.reps.push(r);return r;};
+    const r=fcScore(lift,c,A.reps);r.t0=Math.max(0,(c.t0||0)-0.5);A.reps.push(r);return r;};
   A.live=function(){const s=A.sm||{};
     if(lift==='squat'&&s.th!=null){const d=Math.round(s.th);return d<=0?'below parallel':d+'° above parallel';}
     if(lift==='dead'&&s.H!=null)return Math.round(s.H)+'°';
@@ -876,6 +883,194 @@ function fcScore(lift,c,prev){
   return {score:Math.max(0,Math.round(s)),ok,fix,up,slow};
 }
 function fcGrade(s){return s>=85?'Good':s>=70?'Okay':'Needs work';}
+/* ---- general form check for every other exercise: one main joint, counted both ways ---- */
+const FC_TIP_SIDE=['Prop the phone side-on to you, 2 to 3 metres away.','Keep your whole body in the picture, arms included.','Good light helps. Avoid a bright window behind you.'];
+const FC_TIP_FRONT=['Prop the phone facing you, about chest height, 2 to 3 metres away.','Keep both arms and your hips in the picture.','Good light helps. Avoid a bright window behind you.'];
+const FC_TIP_LEGS=['Prop the phone side-on to the machine, 2 to 3 metres away.','Keep your hips, knees and feet in the picture.','Good light helps. Avoid a bright window behind you.'];
+const FC_TIP_CALF=['Prop the phone side-on to you, about knee height, 1 to 2 metres away.','Keep your knees and feet in the picture.','Good light helps. Avoid a bright window behind you.'];
+/* sig: which angle to follow. eff: does the lift itself open or close that angle. need: body parts that must be seen. */
+const FC_GEN={
+  hinge:{label:'Hip hinge',sig:'H',eff:'open',amp:30,need:'full',tips:FC_TIP_SIDE,live:'Hip angle',chk:(c,a)=>{
+    a(c.closedExt<=115,'Good hip hinge','Push your hips further back',15);
+    a(c.kAway>=130,'Knees stayed soft, not squatting','Less knee bend: hinge at the hips, don’t squat it',15);
+    a(c.openExt>=158,'Stood tall at the top','Finish tall: squeeze your glutes at the top',10);}},
+  lunge:{label:'Lunge',sig:'Km',eff:'open',amp:30,need:'lower',tips:FC_TIP_SIDE,live:'Front knee',chk:(c,a)=>{
+    a(c.closedExt<=100,'Good depth','Go lower: back knee toward the floor',20);
+    a(c.tMax<=40,'Chest stayed up','Keep your chest up, you leaned '+Math.round(c.tMax)+'°',10);}},
+  legpress:{label:'Leg press',sig:'K',eff:'open',amp:30,need:'lower',tips:FC_TIP_LEGS,live:'Knee angle',chk:(c,a)=>{
+    a(c.closedExt<=100,'Good depth','Lower deeper, knees to about 90°',20);
+    a(c.openExt>=150,'Pressed through fully','Press all the way out, without slamming your knees straight',10);}},
+  legext:{label:'Leg extension',sig:'K',eff:'open',amp:30,need:'lower',tips:FC_TIP_LEGS,live:'Knee angle',chk:(c,a)=>{
+    a(c.openExt>=155,'Full squeeze at the top','Straighten your legs fully at the top',20);
+    a(c.closedExt<=110,'Full stretch at the bottom','Let the pad come back further',10);}},
+  legcurl:{label:'Leg curl',sig:'K',eff:'close',amp:30,need:'lower',tips:FC_TIP_LEGS,live:'Knee angle',chk:(c,a)=>{
+    a(c.closedExt<=95,'Curled all the way','Curl further, heels toward your glutes',20);
+    a(c.openExt>=145,'Legs straightened between reps','Let your legs straighten between reps',10);
+    a(c.hRange<=15,'Hips stayed down','Keep your hips down on the pad',10);}},
+  calf:{label:'Calf raise',sig:'A',eff:'open',amp:12,need:'calf',tips:FC_TIP_CALF,live:'Ankle angle',chk:(c,a)=>{
+    a(c.hold>=0.3,'Paused at the top','Hold the top for a second',5);}},
+  hipthrust:{label:'Hip thrust',sig:'H',eff:'open',amp:25,need:'full',tips:FC_TIP_SIDE,live:'Hip angle',chk:(c,a)=>{
+    a(c.openExt>=160,'Hips all the way up','Drive your hips all the way up, squeeze at the top',20);}},
+  crunch:{label:'Crunch',sig:'H',eff:'close',amp:15,need:'full',tips:FC_TIP_SIDE,live:'Hip angle',chk:()=>{}},
+  legraise:{label:'Leg raise',sig:'H',eff:'close',amp:30,need:'full',tips:FC_TIP_SIDE,live:'Hip angle',chk:(c,a)=>{
+    a(c.closedExt<=110,'Knees came up high','Raise your knees higher, to hip height or above',15);
+    a(c.tRange<=25,'No swinging','Stop the swing: lower slowly before the next rep',10);}},
+  press:{label:'Press',sig:'E',eff:'open',amp:35,need:'upper',tips:FC_TIP_SIDE,live:'Elbow angle',chk:(c,a)=>{
+    a(c.closedExt<=100,'Lowered all the way','Lower the weight further',15);
+    a(c.openExt>=150,'Pressed all the way up','Press all the way up',10);}},
+  ohp:{label:'Overhead press',sig:'E',eff:'open',amp:35,need:'upper',tips:FC_TIP_SIDE,live:'Elbow angle',chk:(c,a)=>{
+    a(c.openExt>=155,'Locked out overhead','Press all the way up overhead',10);
+    a(c.closedExt<=100,'Full range down','Bring the weight down to your shoulders',10);
+    a(c.tMax<=15,'Body stayed upright','Don’t lean back: squeeze your glutes and brace',15);}},
+  pulldown:{label:'Pulldown',sig:'E',eff:'close',amp:35,need:'upper',tips:FC_TIP_SIDE,live:'Elbow angle',chk:(c,a)=>{
+    a(c.closedExt<=90,'Pulled all the way','Pull lower, elbows down to your sides',15);
+    a(c.openExt>=140,'Full stretch at the top','Let your arms straighten at the top',10);
+    a(c.tRange<=15,'Body stayed still','Don’t swing or lean back to pull',15);}},
+  srow:{label:'Row',sig:'E',eff:'close',amp:35,need:'upper',tips:FC_TIP_SIDE,live:'Elbow angle',chk:(c,a)=>{
+    a(c.closedExt<=95,'Full pull','Pull further, elbows past your body',10);
+    a(c.openExt>=140,'Full stretch','Let your arms reach forward fully',10);
+    a(c.tRange<=15,'Torso stayed still','Keep your torso still, it rocked '+Math.round(c.tRange)+'°',15);}},
+  raise:{label:'Lateral raise',sig:'S',eff:'open',amp:30,need:'upper',tips:FC_TIP_FRONT,live:'Arm height',chk:(c,a)=>{
+    if(c.openExt<70){a(false,'','Raise a little higher, to shoulder height',15);}
+    else if(c.openExt>110){a(false,'','Stop at shoulder height',10);}
+    else a(true,'Raised to shoulder height','',0);
+    a(c.tRange<=10,'No swinging','Don’t swing: use a lighter weight if needed',15);}},
+  rear:{label:'Rear delt',sig:'auto',eff:'open',amp:25,need:'upper',tips:FC_TIP_FRONT,live:'Arm angle',chk:(c,a)=>{
+    a(c.tRange<=12,'Body stayed still','Keep your body still, move only your arms',15);}},
+  fly:{label:'Fly',sig:'auto',eff:'close',amp:25,need:'upper',tips:FC_TIP_FRONT,live:'Arm angle',chk:(c,a)=>{
+    a(c.tRange<=12,'Body stayed still','Keep your body still, move only your arms',15);}},
+  pushdown:{label:'Pushdown',sig:'E',eff:'open',amp:35,need:'upper',tips:FC_TIP_SIDE,live:'Elbow angle',chk:(c,a)=>{
+    a(c.openExt>=155,'Arms straight at the bottom','Straighten your arms fully at the bottom',15);
+    a(c.uRange<=20,'Elbows stayed pinned','Keep your elbows pinned at your sides',15);}},
+  ohext:{label:'Triceps extension',sig:'E',eff:'open',amp:35,need:'upper',tips:FC_TIP_SIDE,live:'Elbow angle',chk:(c,a)=>{
+    a(c.closedExt<=80,'Deep stretch','Lower further for a deeper stretch',10);
+    a(c.openExt>=150,'Locked out','Straighten your arms fully',15);
+    a(c.uRange<=20,'Elbows stayed still','Keep your upper arms still',10);}},
+  curl:{label:'Curl',sig:'E',eff:'close',amp:40,need:'upper',tips:FC_TIP_SIDE,live:'Elbow angle',chk:(c,a)=>{
+    a(c.closedExt<=70,'Curled all the way','Curl higher',10);
+    a(c.openExt>=145,'Arms straight at the bottom','Straighten your arms at the bottom',10);
+    a(c.uRange<=25,'Elbows stayed by your sides','Keep your elbows by your sides',10);
+    a(c.tRange<=10,'No swinging','Stop swinging: use your arms only',15);}}
+};
+function fcFam(n){
+  if(/plank/.test(n))return '';
+  if(/back squat|safety bar squat|smith machine squat|goblet squat|hack squat/.test(n))return 'squat';
+  if(/^conventional deadlift$|sumo deadlift|trap bar deadlift/.test(n))return 'dead';
+  if(/bent-over row|^barbell row$|dumbbell row|t-bar row/.test(n))return 'row';
+  if(/romanian|rdl|good morning|pull-through|back extension|rack pull/.test(n))return 'hinge';
+  if(/lunge|split squat|step-up|sissy|spanish/.test(n))return /sissy|spanish/.test(n)?'legext':'lunge';
+  if(/calf/.test(n))return 'calf';
+  if(/leg press/.test(n))return 'legpress';
+  if(/leg extension/.test(n))return 'legext';
+  if(/leg curl|nordic/.test(n))return 'legcurl';
+  if(/hip thrust|glute bridge/.test(n))return 'hipthrust';
+  if(/leg raise|knee raise/.test(n))return 'legraise';
+  if(/crunch|ab wheel/.test(n))return 'crunch';
+  if(/lateral raise/.test(n))return 'raise';
+  if(/pec deck|rear delt|face pull|pull-apart/.test(n))return 'rear';
+  if(/fly/.test(n))return 'fly';
+  if(/pulldown|pull-up/.test(n))return 'pulldown';
+  if(/row/.test(n))return 'srow';
+  if(/overhead press|shoulder press|seated dumbbell press|landmine/.test(n))return 'ohp';
+  if(/pushdown/.test(n))return 'pushdown';
+  if(/triceps extension|overhead extension|skull/.test(n))return 'ohext';
+  if(/curl/.test(n))return 'curl';
+  if(/press|bench|push-up|dips/.test(n))return 'press';
+  return '';
+}
+function fcCfg(lift){return FC_LIFTS[lift]||FC_GEN[lift]||null;}
+function fcNeedMsg(f,lift){
+  if(!f)return 'Step into the picture, side-on to the phone.';
+  const v=f.v,ok=k=>(v[k]||0)>0.5;
+  if(lift==='squat'||lift==='dead')return f.ok?'':'Step back so your whole body is in the picture, side-on.';
+  if(lift==='row')return !f.ok?'Step back so your whole body is in the picture, side-on.':(!f.armOk?'Keep your arms in the picture.':'');
+  const need=(FC_GEN[lift]||{}).need;
+  if(need==='upper')return ok('sh')&&ok('el')&&ok('wr')&&(v.hp||0)>0.3?'':'Keep your arms, shoulders and hips in the picture.';
+  if(need==='lower')return ok('hp')&&ok('kn')&&ok('an')?'':'Keep your hips, knees and feet in the picture.';
+  if(need==='calf')return ok('kn')&&ok('an')&&(v.ft||0)>0.4?'':'Keep your knees and feet in the picture.';
+  return ok('sh')&&ok('hp')&&ok('kn')?'':'Step back so your whole body is in the picture.';
+}
+function fcGenAnalyzer(lift){
+  const cfg=FC_GEN[lift];
+  const A={lift,cfg,reps:[],sm:{},buf:[],lo:Infinity,hi:-Infinity,start:null,phase:null,cur:null,pending:null,sig:cfg.sig==='auto'?null:cfg.sig,rng:{}};
+  const SIGS=['E','K','Km','H','T','S','A','U','WX'];
+  const ema=(k,v)=>{if(v==null||isNaN(v))return A.sm[k];A.sm[k]=A.sm[k]==null?v:A.sm[k]*0.5+v*0.5;return A.sm[k];};
+  const ampOf=k=>{const r=A.rng[k];return r?(r[1]-r[0])*(k==='WX'?60:1):0;};
+  A.push=function(f,t){
+    if(!f||fcNeedMsg(f,lift))return null;
+    SIGS.forEach(k=>ema(k,f[k]));
+    if(cfg.sig==='auto'&&A.start==null){
+      ['E','S','WX'].forEach(k=>{const v=A.sm[k];if(v==null)return;const r=A.rng[k]||(A.rng[k]=[v,v]);r[0]=Math.min(r[0],v);r[1]=Math.max(r[1],v);});
+      A.sig=['E','S','WX'].sort((a,b)=>ampOf(b)-ampOf(a))[0];
+    }
+    const val=(sm,k)=>sm[k]==null||isNaN(sm[k])?null:sm[k]*(k==='WX'?60:1);
+    const fr={t,raw:Object.assign({},A.sm),T:A.sm.T,U:A.sm.U,H:A.sm.H,K:A.sm.K};
+    if(A.start==null){
+      if(val(A.sm,A.sig)==null)return null;
+      A.buf.push(fr);if(A.buf.length>900)A.buf.shift();
+      const vs=A.buf.map(x=>val(x.raw,A.sig)).filter(v=>v!=null);
+      A.lo=Math.min(...vs);A.hi=Math.max(...vs);
+      if(A.hi-A.lo<cfg.amp)return null;
+      A.buf.forEach(x=>{x.v=val(x.raw,A.sig);delete x.raw;});
+      const b=A.buf.filter(x=>x.v!=null);A.buf=null;
+      const head=b.slice(0,Math.min(8,b.length));const h=head.reduce((s,x)=>s+x.v,0)/head.length;
+      A.start=h>=(A.lo+A.hi)/2?'open':'closed';A.phase='start';A.preExt=null;
+      let ev=null;b.forEach(x=>{const e=A.step(x);if(e)ev=e;});return ev;
+    }
+    fr.v=val(A.sm,A.sig);delete fr.raw;if(fr.v==null)return null;
+    A.lo=Math.min(A.lo,fr.v);A.hi=Math.max(A.hi,fr.v);
+    return A.step(fr);
+  };
+  A.hist=[];A.partials=0;
+  A.step=function(x){
+    A.hist.push(x);while(A.hist.length&&x.t-A.hist[0].t>15)A.hist.shift();
+    const amp=A.hi-A.lo,oTh=A.lo+amp*0.65,cTh=A.lo+amp*0.35;
+    const pos=x.v>=oTh?'open':x.v<=cTh?'closed':null;
+    const away=A.start==='open'?'closed':'open';
+    const better=(a,b,side)=>side==='open'?a>b:a<b;
+    let ev=null;
+    if(A.phase==='start'){
+      if(A.pending){const p=A.pending;if(better(x.v,p.endExt,A.start))p.endExt=x.v;if(x.t-p.tB>=0.7)ev=A.finish();}
+      if(A.preExt==null||better(x.v,A.preExt,A.start)){A.preExt=x.v;A.preT=x.t;}else if(Math.abs(x.v-A.preExt)<=3)A.preT=x.t;
+      /* a half rep that never reached the far end: not counted, but noted */
+      const dist=Math.abs(x.v-(A.preExt??x.v));
+      if(pos!==away){if(dist>amp*0.3)A.exc=true;else if(A.exc&&dist<amp*0.12){A.exc=false;if(!A.pending)A.partials++;}}
+      if(pos===away){if(A.pending)ev=A.finish()||ev;A.exc=false;
+        A.phase='away';A.cur={tS:A.preT??x.t,tA:x.t,ext:x.v,tE:x.t,preExt:A.preExt,kAway:x.K};A.preExt=null;}
+    }else{
+      const c=A.cur;
+      if(better(x.v,c.ext,away)){c.ext=x.v;c.kAway=x.K;}
+      if(Math.abs(x.v-c.ext)<=3)c.tE=x.t;
+      if(pos===A.start){c.tB=x.t;c.endExt=x.v;A.phase='start';A.pending=c;A.cur=null;A.preExt=x.v;A.preT=x.t;}
+    }
+    return ev;
+  };
+  A.finish=function(){const c=A.pending;if(!c)return null;A.pending=null;
+    if(c.tB-c.tA<0.35)return null; /* too fast to be a real rep: tracking glitch */
+    const openFirst=A.start==='open';
+    c.openExt=openFirst?Math.max(c.preExt??c.endExt,c.endExt):c.ext;c.closedExt=openFirst?c.ext:Math.min(c.preExt??c.endExt,c.endExt);
+    if(A.sig==='WX'){c.openExt/=60;c.closedExt/=60;}
+    c.range=Math.abs((openFirst?c.endExt:c.ext)-(openFirst?c.ext:c.endExt));
+    const effAway=(A.start==='open')===(cfg.eff==='close');
+    c.tUp=effAway?c.tE-c.tA:c.tB-c.tE;c.tLow=effAway?c.tB-c.tE:c.tE-c.tA;
+    const win=A.hist.filter(h=>h.t>=c.tS-0.1&&h.t<=c.tB+0.5),rg=k=>{const a=win.map(h=>h[k]).filter(v=>v!=null);return a.length?Math.max(...a)-Math.min(...a):0;};
+    c.tRange=rg('T');c.uRange=rg('U');c.hRange=rg('H');c.tMax=Math.max(0,...win.map(h=>h.T).filter(v=>v!=null));
+    const near=A.hist.filter(h=>h.t>=c.tA&&h.t<=c.tB&&Math.abs(h.v-c.ext)<=Math.max(2,(A.hi-A.lo)*0.04));c.hold=near.length?near[near.length-1].t-near[0].t:0;
+    c.t0=Math.max(0,c.tS-0.5);
+    const r=fcScoreGen(cfg,c,A.reps);A.reps.push(r);return r;};
+  A.live=function(){const k=A.sig||(cfg.sig==='auto'?'E':cfg.sig);const v=A.sm[k];if(v==null||k==='WX')return '';return Math.round(v)+'°';};
+  return A;
+}
+function fcScoreGen(cfg,c,prev){
+  let s=100;const ok=[],fix=[];
+  const add=(good,okTxt,fixTxt,pts)=>{if(good){if(okTxt)ok.push(okTxt);}else{fix.push(fixTxt);s-=pts;}};
+  cfg.chk(c,add);
+  add(c.tLow>=0.35,'Lowered with control','Lower the weight slower',5);
+  const up=c.tUp>0?Math.max(0.1,c.tUp):null;
+  const first=prev.length?prev[0].up:null;
+  const slow=!!(up&&first&&up>first*1.5&&prev.length>=2);
+  return {score:Math.max(0,Math.round(s)),ok,fix,up,slow,range:c.range,t0:c.t0};
+}
 /* ---- UI ---- */
 let fcLm=null,fcS=null;
 async function fcLoadModel(){
@@ -887,11 +1082,28 @@ async function fcLoadModel(){
   try{fcLm=await m.PoseLandmarker.createFromOptions(fs,opt('GPU'));}catch(e){fcLm=await m.PoseLandmarker.createFromOptions(fs,opt('CPU'));}
   return fcLm;
 }
+/* saved sets: kept only on this phone (IndexedDB), newest FC_KEEP kept */
+const FC_DB='iron-ledger-formcheck',FC_KEEP=30;
+function fcDb(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open(FC_DB,1);}catch(e){return rej(e);}
+  r.onupgradeneeded=()=>{r.result.createObjectStore('sets',{keyPath:'id'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function fcDbTx(mode,fn){const db=await fcDb();return new Promise((res,rej)=>{const tx=db.transaction('sets',mode);const st=tx.objectStore('sets');let out;
+  Promise.resolve(fn(st)).then(v=>{out=v;});tx.oncomplete=()=>{db.close();res(out);};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error);};});}
+function fcReq(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function fcAllSets(){try{return (await fcDbTx('readonly',st=>fcReq(st.getAll())))||[];}catch(e){return [];}}
+async function fcSaveSet(rec){
+  await fcDbTx('readwrite',st=>{st.put(rec);});
+  const all=await fcAllSets();
+  if(all.length>FC_KEEP){const old=all.sort((a,b)=>a.ts-b.ts).slice(0,all.length-FC_KEEP);await fcDbTx('readwrite',st=>{old.forEach(o=>st.delete(o.id));});}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+}
+async function fcDelSet(id){try{await fcDbTx('readwrite',st=>{st.delete(id);});}catch(e){}}
+function fcExKey(name){return (state.activeUser||'')+'|'+String(name||'').toLowerCase();}
+function fcWhen(ts){const d=new Date(ts);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}
 function fcOpen(id){
   const ex=dayEx(state.day).find(x=>x.id===id);if(!ex)return;
   const name=(!ex.main&&swapName(id))||ex.n;const lift=fcType(name);if(!lift)return;
   fcClose();
-  fcS={lift,name,facing:'user',voice:true,run:false,stream:null,raf:0,lastVT:-1,side:null,A:null,wake:null,file:false,t0:0};
+  fcS={lift,name,facing:'user',voice:true,run:false,stream:null,raf:0,lastVT:-1,side:null,A:null,wake:null,file:false,t0:0,save:true,rec:null,urls:[]};
   const d=document.createElement('div');d.id='fc';d.className='fc';
   d.innerHTML=`<div class="fc-top"><div style="min-width:0"><div class="fc-eye">Check my form</div><div class="fc-title">${esc(name)}</div></div><button class="fc-x" onclick="fcClose()">Close</button></div>
   <div class="fc-stage" id="fcStage" hidden><video id="fcVid" playsinline muted></video><canvas id="fcCan"></canvas>
@@ -900,14 +1112,23 @@ function fcOpen(id){
   <div class="fc-panel" id="fcPanel"></div><input type="file" id="fcFile" accept="video/*" hidden onchange="fcPickFile(this)">`;
   document.body.appendChild(d);document.body.style.overflow='hidden';fcSetup();
 }
-function fcSetup(){const L=FC_LIFTS[fcS.lift];
+function fcCanRec(){return !!(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream&&window.indexedDB);}
+function fcSetup(){const L=fcCfg(fcS.lift);const gen=!!FC_GEN[fcS.lift];
   document.getElementById('fcPanel').innerHTML=`<div class="fc-card"><h4>Before you start</h4><ol>${L.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>
-   <div class="note">It counts your reps, checks your form on each one and gives you one or two things to fix. It runs on your phone. The video is not saved or sent anywhere.</div></div>
+   <div class="note">It counts your reps, checks your form on each one and gives you one or two things to fix.${gen?' For this exercise it follows your '+esc(L.live.toLowerCase())+' and checks range, control and swinging.':''} It all runs on your phone.</div>
+   ${fcCanRec()?`<label class="fc-save"><input type="checkbox" ${fcS.save?'checked':''} onchange="fcS.save=this.checked"> Save the video on this phone so I can rewatch it</label>`:''}</div>
    <div class="fc-btns"><button class="btn primary" onclick="fcStart(false)">Start camera</button><button class="btn" onclick="document.getElementById('fcFile').click()">Use a video</button></div>
-   <div class="note" id="fcErr" style="margin-top:8px"></div>`;}
+   <div class="note" id="fcErr" style="margin-top:8px"></div><div id="fcPast"></div>`;
+  fcListPast();}
+async function fcListPast(){
+  const box=document.getElementById('fcPast');if(!box||!fcS)return;
+  const key=fcExKey(fcS.name);const sets=(await fcAllSets()).filter(s=>s.exKey===key).sort((a,b)=>b.ts-a.ts);
+  if(!fcS||!document.getElementById('fcPast'))return;
+  box.innerHTML=sets.length?`<div class="fc-card"><h4>Saved sets on this phone</h4>${sets.slice(0,8).map(s=>`<div class="fc-past"><div><b>${esc(fcWhen(s.ts))}</b><span>${s.reps} reps · score ${s.avg}</span></div><button class="btn" onclick="fcWatch('${s.id}')">Watch</button></div>`).join('')}</div>`:'';
+}
 function fcMsg(t){const m=document.getElementById('fcMsg');if(!m)return;m.hidden=!t;m.textContent=t||'';}
 function fcErr(t){const e=document.getElementById('fcErr');if(e)e.textContent=t;else fcMsg(t);}
-function fcRunPanel(){document.getElementById('fcPanel').innerHTML=`<div class="fc-btns">${fcS.file?'':'<button class="btn" onclick="fcFlip()">Flip camera</button>'}<button class="btn" id="fcVoiceBtn" onclick="fcS.voice=!fcS.voice;this.textContent=fcS.voice?\'Voice on\':\'Voice off\'">${fcS.voice?'Voice on':'Voice off'}</button><button class="btn primary" onclick="fcFinish()">Finish</button></div>`;}
+function fcRunPanel(){document.getElementById('fcPanel').innerHTML=`<div class="fc-btns">${fcS.file?'':'<button class="btn" onclick="fcFlip()">Flip camera</button>'}<button class="btn" id="fcVoiceBtn" onclick="fcS.voice=!fcS.voice;this.textContent=fcS.voice?\'Voice on\':\'Voice off\'">${fcS.voice?'Voice on':'Voice off'}</button><button class="btn primary" onclick="fcFinish()">Finish</button></div>${fcS.rec?'<div class="note" style="margin-top:8px">Recording this set on your phone.</div>':''}`;}
 async function fcStart(isFile,src){
   fcS.file=!!isFile;fcErr('');
   const stage=document.getElementById('fcStage');stage.hidden=false;fcMsg('Getting ready…');
@@ -922,6 +1143,7 @@ async function fcStart(isFile,src){
     v.muted=true;await new Promise((res,rej)=>{if(v.readyState>=1)return res();v.onloadedmetadata=res;v.onerror=()=>rej(new Error('video'));});
     fcSize();
     fcMsg('Loading body tracking…');await fcLoadModel();
+    if(isFile){try{v.currentTime=0;}catch(e){}}
     await v.play();
   }catch(e){
     stage.hidden=true;fcMsg('');
@@ -930,81 +1152,140 @@ async function fcStart(isFile,src){
       n==='NoCam'||n==='NotFoundError'?'No camera is available here. Tap Use a video instead.':
       'Body tracking could not start on this browser. Try Use a video, or open Iron Ledger in Chrome or Safari.');
     fcStopStream();return;}
-  fcS.A=fcAnalyzer(fcS.lift);fcS.side=null;fcS.run=true;fcS.t0=performance.now();fcS.lastVT=-1;
+  fcS.A=FC_LIFTS[fcS.lift]?fcAnalyzer(fcS.lift):fcGenAnalyzer(fcS.lift);fcS.side=null;fcS.run=true;fcS.t0=performance.now();fcS.lastVT=-1;
   document.getElementById('fcReps').textContent='0';fcCue('');
-  fcMsg(isFile?'':'Step into the picture, side-on to the phone.');
+  fcMsg(isFile?'':'Step into the picture, '+(fcCfg(fcS.lift).tips===FC_TIP_FRONT?'facing':'side-on to')+' the phone.');
+  fcRecStart();
   fcRunPanel();
   try{if(!isFile&&navigator.wakeLock)fcS.wake=await navigator.wakeLock.request('screen');}catch(e){}
   if(isFile)v.onended=()=>fcFinish();
   fcLoop();
 }
+/* the canvas shows the camera with the body lines drawn on it, and that is what gets recorded */
 function fcSize(){const v=document.getElementById('fcVid'),st=document.getElementById('fcStage');if(!v||!st||!v.videoWidth)return;
-  const ar=v.videoWidth/v.videoHeight;st.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;st.style.width='min(100%, calc(58vh * '+ar.toFixed(4)+'))';
-  const c=document.getElementById('fcCan');c.width=v.videoWidth;c.height=v.videoHeight;
-  st.classList.toggle('mirror',!fcS.file&&fcS.facing==='user');}
+  fcS.vw=v.videoWidth;const ar=v.videoWidth/v.videoHeight;st.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;st.style.width='min(100%, calc(58vh * '+ar.toFixed(4)+'))';
+  const k=Math.min(1,960/Math.max(v.videoWidth,v.videoHeight));
+  const c=document.getElementById('fcCan');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+  st.classList.remove('mirror');}
+function fcRecStart(){
+  fcS.rec=null;fcS.chunks=[];fcS.blob=null;
+  if(!fcS.save||!fcCanRec())return;
+  try{
+    const c=document.getElementById('fcCan');const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+    const mime=types.find(t=>{try{return MediaRecorder.isTypeSupported(t);}catch(e){return false;}})||'';
+    const ms=c.captureStream(30);
+    const r=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000});
+    r.ondataavailable=e=>{if(e.data&&e.data.size)fcS&&fcS.chunks.push(e.data);};
+    fcS.recMime=(r.mimeType||mime||'video/webm').split(';')[0];
+    r.start(1000);fcS.rec=r;fcS.recT0=performance.now();
+    fcS.recCap=setTimeout(()=>{if(fcS&&fcS.rec&&fcS.rec.state==='recording'){fcS.rec.stop();}},180000);
+  }catch(e){fcS.rec=null;}
+}
+function fcRecStop(){return new Promise(res=>{
+  if(!fcS||!fcS.rec){return res(null);}clearTimeout(fcS.recCap);const r=fcS.rec;const S=fcS;
+  const done=()=>{const b=S.chunks.length?new Blob(S.chunks,{type:S.recMime}):null;S.rec=null;res(b);};
+  if(r.state==='inactive')return done();r.onstop=done;try{r.stop();}catch(e){done();}});}
 function fcLoop(){
   if(!fcS||!fcS.run)return;
   const v=document.getElementById('fcVid');
   if(v&&v.readyState>=2&&v.currentTime!==fcS.lastVT&&fcLm){
     fcS.lastVT=v.currentTime;
-    if(v.videoWidth&&document.getElementById('fcCan').width!==v.videoWidth)fcSize();
+    if(v.videoWidth&&v.videoWidth!==fcS.vw)fcSize();
     let res=null;try{res=fcLm.detectForVideo(v,performance.now());}catch(e){}
     const lm=res&&res.landmarks&&res.landmarks[0];
     const t=fcS.file?v.currentTime:(performance.now()-fcS.t0)/1000;
     const f=lm?fcFeatures(lm,v.videoWidth,v.videoHeight,fcS.side):null;
     if(f)fcS.side=f.side;
-    fcDraw(lm,f);
-    if(!f||!f.ok)fcMsg(lm?'Step back so your whole body is in the picture, side-on.':'Step into the picture, side-on to the phone.');
-    else if(fcS.lift==='row'&&!f.armOk)fcMsg('Keep your arms in the picture.');
-    else fcMsg('');
+    fcDraw(v,lm,f);
+    const need=fcNeedMsg(f,fcS.lift);
+    fcMsg(need&&fcCfg(fcS.lift).tips===FC_TIP_FRONT?need.replace('side-on to','facing'):need);
     const ev=f?fcS.A.push(f,t):null;
-    const lv=document.getElementById('fcLive');if(lv)lv.textContent=fcS.A.live()?FC_LIFTS[fcS.lift].live+': '+fcS.A.live():'';
+    const lv=document.getElementById('fcLive');if(lv)lv.textContent=fcS.A.live()?fcCfg(fcS.lift).live+': '+fcS.A.live():'';
     if(ev)fcOnRep(ev);
   }
   fcS.raf=requestAnimationFrame(fcLoop);
 }
-function fcDraw(lm,f){const c=document.getElementById('fcCan');if(!c)return;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);if(!lm)return;
-  const W=c.width,H=c.height,lw=Math.max(3,W/180);
-  const P=i=>[lm[i].x*W,lm[i].y*H];
-  const seg=[[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]];
-  g.lineCap='round';g.lineWidth=lw;g.strokeStyle='rgba(255,255,255,.55)';
-  seg.forEach(([a,b])=>{if((lm[a].visibility||0)<0.3||(lm[b].visibility||0)<0.3)return;const p=P(a),q=P(b);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();});
-  if(f){const I=FC_IDX[f.side];const ac=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#7CF2C0';
-    g.strokeStyle=ac;g.lineWidth=lw*1.6;[[I.sh,I.hp],[I.hp,I.kn],[I.kn,I.an],[I.sh,I.el],[I.el,I.wr]].forEach(([a,b])=>{const p=P(a),q=P(b);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();});
-    g.fillStyle='#fff';[I.sh,I.el,I.wr,I.hp,I.kn,I.an].forEach(i=>{const p=P(i);g.beginPath();g.arc(p[0],p[1],lw*1.4,0,7);g.fill();});}
+function fcDraw(v,lm,f){const c=document.getElementById('fcCan');if(!c)return;const g=c.getContext('2d');
+  const W=c.width,H=c.height,mir=!fcS.file&&fcS.facing==='user';
+  g.save();if(mir){g.translate(W,0);g.scale(-1,1);}
+  try{g.drawImage(v,0,0,W,H);}catch(e){g.fillStyle='#000';g.fillRect(0,0,W,H);}
+  if(lm){const lw=Math.max(3,W/180);
+    const P=i=>[lm[i].x*W,lm[i].y*H];
+    const seg=[[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]];
+    g.lineCap='round';g.lineWidth=lw;g.strokeStyle='rgba(255,255,255,.55)';
+    seg.forEach(([a,b])=>{if((lm[a].visibility||0)<0.3||(lm[b].visibility||0)<0.3)return;const p=P(a),q=P(b);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();});
+    if(f){const I=FC_IDX[f.side];const ac=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#7CF2C0';
+      g.strokeStyle=ac;g.lineWidth=lw*1.6;[[I.sh,I.hp],[I.hp,I.kn],[I.kn,I.an],[I.sh,I.el],[I.el,I.wr]].forEach(([a,b])=>{const p=P(a),q=P(b);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();});
+      g.fillStyle='#fff';[I.sh,I.el,I.wr,I.hp,I.kn,I.an].forEach(i=>{const p=P(i);g.beginPath();g.arc(p[0],p[1],lw*1.4,0,7);g.fill();});}}
+  g.restore();
 }
 function fcCue(t,good){const c=document.getElementById('fcCue');if(!c)return;c.hidden=!t;c.textContent=t||'';c.classList.toggle('good',!!good);}
 function fcOnRep(r){
   const n=fcS.A.reps.length;document.getElementById('fcReps').textContent=n;
   const msg=r.fix.length?r.fix[0]:(r.slow?'Reps are slowing down. One or two left in the tank.':'Good rep');
   fcCue('Rep '+n+' · '+r.score+' · '+msg,!r.fix.length);
-  if(fcS.voice&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(n+'. '+(r.fix.length?r.fix[0].split(',')[0]:'Good'));u.rate=1.05;speechSynthesis.speak(u);}catch(e){}}
+  if(fcS.voice&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(n+'. '+(r.fix.length?r.fix[0].split(/[,:]/)[0]:'Good'));u.rate=1.05;speechSynthesis.speak(u);}catch(e){}}
 }
-function fcFinish(){
-  if(!fcS)return;
+/* reps much shorter than the best rep of the set are flagged once the set is over */
+function fcRangeCheck(reps){
+  const best=Math.max(0,...reps.map(r=>r.range||0));if(!best)return;
+  reps.forEach(r=>{if(r.range&&r.range<best*0.75&&!r.partial){r.partial=true;r.fix.unshift('Shorter range than your best rep');r.score=Math.max(0,r.score-10);}});
+}
+async function fcFinish(){
+  if(!fcS||fcS.finishing)return;fcS.finishing=true;
   if(fcS.A&&fcS.A.pending)fcS.A.finish();
   fcS.run=false;cancelAnimationFrame(fcS.raf);fcStopStream();
   const v=document.getElementById('fcVid');if(v){try{v.pause();}catch(e){}}
-  const reps=fcS.A?fcS.A.reps:[];fcMsg('');fcCue('');
-  if(!reps.length){document.getElementById('fcPanel').innerHTML=`<div class="fc-card"><h4>No reps counted</h4><div class="note">Make sure your whole body is in the picture, side-on, and do full reps.</div></div><div class="fc-btns"><button class="btn primary" onclick="fcAgain()">Try again</button><button class="btn" onclick="fcClose()">Close</button></div>`;return;}
+  const S=fcS;const blob=await fcRecStop();if(fcS!==S)return;
+  const reps=fcS.A?fcS.A.reps:[];fcMsg('');fcCue('');fcS.finishing=false;
+  const st=document.getElementById('fcStage');
+  if(!reps.length){if(st)st.hidden=true;document.getElementById('fcPanel').innerHTML=`<div class="fc-card"><h4>No reps counted</h4><div class="note">Make sure the joints that move are in the picture and do full reps.</div></div><div class="fc-btns"><button class="btn primary" onclick="fcAgain()">Try again</button><button class="btn" onclick="fcClose()">Close</button></div>`;return;}
+  if(FC_GEN[fcS.lift])fcRangeCheck(reps);
   const avg=Math.round(reps.reduce((a,r)=>a+r.score,0)/reps.length);
-  const tally={};reps.forEach(r=>r.fix.forEach(x=>{const k=x.split(',')[0];tally[k]=(tally[k]||0)+1;}));
+  const tally={};reps.forEach(r=>r.fix.forEach(x=>{const k=x.split(/, | — /)[0];tally[k]=(tally[k]||0)+1;}));
   const top=Object.entries(tally).sort((a,b)=>b[1]-a[1]).slice(0,2);
   const ups=reps.filter(r=>r.up).map(r=>r.up);const loss=ups.length>=3?Math.round((ups[ups.length-1]/ups[0]-1)*100):null;
   fcS.summary=`Form check, ${fcS.name}: ${reps.length} reps, score ${avg}`+(top.length?`. Work on: ${top.map(x=>x[0].toLowerCase()).join('; ')}`:'. Clean reps');
-  document.getElementById('fcPanel').innerHTML=`<div class="fc-card"><div class="fc-sum"><div><b>${reps.length}</b><span>reps</span></div><div><b>${avg}</b><span>form score</span></div><div><b>${fcGrade(avg)}</b><span>overall</span></div></div>
-   ${top.length?`<h4>What to work on</h4><ul>${top.map(([k,c])=>`<li>${esc(k)} <span class="sub">(${c} of ${reps.length} reps)</span></li>`).join('')}</ul>`:'<h4>Nothing to fix</h4><div class="note">Every rep passed the checks.</div>'}
-   ${loss!=null&&loss>=30?`<div class="note">Your last rep took ${loss}% longer to lift than your first, so the set was close to your limit.</div>`:''}
-   <div class="fc-reptable">${reps.map((r,i)=>`<div class="fc-rep"><span>Rep ${i+1}</span><b>${r.score}</b><span>${r.up?('up in '+r.up.toFixed(1)+' s'):''}</span><span class="fc-repnote">${esc(r.fix[0]||'Clean')}</span></div>`).join('')}</div>
-   <div class="note" style="margin-top:8px">Body tracking cannot see a rounded back or where the weight sits in your feet. Use it as a second pair of eyes, not a coach.</div></div>
-   <div class="fc-btns"><button class="btn primary" onclick="fcAddNote(this)">Add to today's note</button><button class="btn" onclick="fcAgain()">Go again</button><button class="btn" onclick="fcClose()">Close</button></div>`;
+  const rec={id:'fc'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),exKey:fcExKey(fcS.name),name:fcS.name,user:state.activeUser,week:state.week,day:state.day,
+    reps:reps.length,partials:(fcS.A&&fcS.A.partials)||0,avg,top:top.map(([k,c])=>[k,c]),loss,repList:reps.map(r=>({t:r.t0!=null?r.t0:null,score:r.score,note:r.fix[0]||'Clean',up:r.up})),summary:fcS.summary,mime:blob?blob.type:'',blob:blob||null};
+  fcS.last=rec;let saved=false;
+  if(blob){try{await fcSaveSet(rec);saved=true;}catch(e){}}
+  if(fcS!==S)return;
+  if(st)st.hidden=true;
+  fcShowResult(rec,{fresh:true,saved,hadBlob:!!blob});
 }
+function fcResultHtml(rec,o){
+  const n=rec.reps,avg=rec.avg,top=rec.top||[];
+  return `<div class="fc-card"><div class="fc-sum"><div><b>${n}</b><span>reps</span></div><div><b>${avg}</b><span>form score</span></div><div><b>${fcGrade(avg)}</b><span>overall</span></div></div>
+   ${top.length?`<h4>What to work on</h4><ul>${top.map(([k,c])=>`<li>${esc(k)} <span class="sub">(${c} of ${n} reps)</span></li>`).join('')}</ul>`:'<h4>Nothing to fix</h4><div class="note">Every rep passed the checks.</div>'}
+   ${rec.partials?`<div class="note">${rec.partials===1?'One half rep was':rec.partials+' half reps were'} not counted because they stopped short.</div>`:''}
+   ${rec.loss!=null&&rec.loss>=30?`<div class="note">Your last rep took ${rec.loss}% longer to lift than your first, so the set was close to your limit.</div>`:''}
+   <div class="fc-reptable">${rec.repList.map((r,i)=>`<div class="fc-rep"><span>Rep ${i+1}</span><b>${r.score}</b><span>${r.up?('up in '+r.up.toFixed(1)+' s'):''}</span>${o.vid&&r.t!=null?`<button class="fc-jump" onclick="fcSeek(${r.t.toFixed(2)})">Watch</button>`:''}<span class="fc-repnote">${esc(r.note)}</span></div>`).join('')}</div>
+   <div class="note" style="margin-top:8px">Body tracking cannot see a rounded back or where the weight sits in your feet. Use it as a second pair of eyes, not a coach.</div></div>`;
+}
+function fcShowResult(rec,o){
+  fcRevoke();let vid='';
+  if(rec.blob){const u=URL.createObjectURL(rec.blob);fcS.urls.push(u);vid=`<div class="fc-card fc-replay"><h4>Watch this set</h4><video id="fcPlay" src="${u}" controls playsinline preload="metadata"></video>
+    <div class="note">${o.fresh?(o.saved?'Saved on this phone. Tap Watch next to a rep to jump to it.':'Could not save it on this phone, so it is only here until you close this.'):'Saved '+esc(fcWhen(rec.ts))+'. Tap Watch next to a rep to jump to it.'}</div></div>`;}
+  else if(o.fresh&&fcS.save&&!fcCanRec())vid=`<div class="note" style="margin-bottom:10px">This browser can’t record the set, so there is nothing to rewatch.</div>`;
+  const btns=o.fresh?`<button class="btn primary" onclick="fcAddNote(this)">Add to today's note</button><button class="btn" onclick="fcAgain()">Next set</button><button class="btn" onclick="fcClose()">Close</button>`:
+    `<button class="btn" onclick="fcAgain()">Back</button><button class="btn" onclick="fcDelete('${rec.id}')">Delete video</button>`;
+  document.getElementById('fcPanel').innerHTML=vid+fcResultHtml(rec,{vid:!!rec.blob})+`<div class="fc-btns">${btns}</div>`;
+  const p=document.getElementById('fcPlay');if(p)fcFixDur(p);
+}
+/* recordings from some browsers report no length until played through; this makes seeking work */
+function fcFixDur(p){p.addEventListener('loadedmetadata',()=>{if(p.duration===Infinity||isNaN(p.duration)){const f=()=>{p.removeEventListener('timeupdate',f);p.currentTime=0;};p.addEventListener('timeupdate',f);try{p.currentTime=1e7;}catch(e){}}},{once:true});}
+function fcSeek(t){const p=document.getElementById('fcPlay');if(!p)return;try{p.currentTime=Math.max(0,t);p.play();}catch(e){}p.scrollIntoView({block:'nearest',behavior:'smooth'});}
+async function fcWatch(id){const all=await fcAllSets();const rec=all.find(s=>s.id===id);if(!rec||!fcS)return;
+  const st=document.getElementById('fcStage');if(st)st.hidden=true;fcShowResult(rec,{fresh:false});document.getElementById('fc').scrollTop=0;}
+async function fcDelete(id){if(!confirm('Delete this saved video from your phone?'))return;await fcDelSet(id);if(fcS)fcAgain();}
+function fcRevoke(){if(fcS&&fcS.urls){fcS.urls.forEach(u=>URL.revokeObjectURL(u));fcS.urls=[];}}
 function fcAddNote(b){const cur=(sessInfo(state.week,state.day).note||'').trim();const s=fcS.summary;fcClose();setSessField('note',cur?cur+' | '+s:s);}
-function fcAgain(){if(!fcS)return;const st=document.getElementById('fcStage');if(st)st.hidden=true;const c=document.getElementById('fcCan');if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);fcSetup();}
+function fcAgain(){if(!fcS)return;fcRevoke();const st=document.getElementById('fcStage');if(st)st.hidden=true;const c=document.getElementById('fcCan');if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);fcSetup();}
 function fcPickFile(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;if(fcS.objUrl)URL.revokeObjectURL(fcS.objUrl);fcS.objUrl=URL.createObjectURL(f);fcStart(true,fcS.objUrl);}
-function fcFlip(){fcS.facing=fcS.facing==='user'?'environment':'user';fcS.run=false;cancelAnimationFrame(fcS.raf);fcStart(false);}
+function fcFlip(){fcS.facing=fcS.facing==='user'?'environment':'user';fcS.run=false;cancelAnimationFrame(fcS.raf);if(fcS.rec){try{fcS.rec.stop();}catch(e){}fcS.rec=null;}fcStart(false);}
 function fcStopStream(){if(fcS&&fcS.stream){fcS.stream.getTracks().forEach(t=>t.stop());fcS.stream=null;}if(fcS&&fcS.wake){try{fcS.wake.release();}catch(e){}fcS.wake=null;}}
-function fcClose(){if(fcS){fcS.run=false;cancelAnimationFrame(fcS.raf);fcStopStream();if(fcS.objUrl)URL.revokeObjectURL(fcS.objUrl);try{speechSynthesis.cancel();}catch(e){}}
+function fcClose(){if(fcS){fcS.run=false;cancelAnimationFrame(fcS.raf);fcStopStream();clearTimeout(fcS.recCap);if(fcS.rec){try{fcS.rec.stop();}catch(e){}}fcRevoke();if(fcS.objUrl)URL.revokeObjectURL(fcS.objUrl);try{speechSynthesis.cancel();}catch(e){}}
   const d=document.getElementById('fc');if(d)d.remove();document.body.style.overflow='';fcS=null;}
 function isLean(){return !isShane();}
 function nWeeks(){return isShane()?SHANE_WEEKS:G_WEEKS;}
