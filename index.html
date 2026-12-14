@@ -308,6 +308,7 @@ svg text{font-family:var(--body)}
 .howto ol{margin:0;padding-left:18px}.howto li{margin:3px 0}
 .clipbox{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;margin:2px 0 6px}
 .clipbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.fcrow{margin-top:8px}.fcrow .btn{flex:1}
 .fc{position:fixed;inset:0;z-index:200;background:var(--bg);overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 14px 24px;-webkit-overflow-scrolling:touch}
 .fc-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .fc-top>div{flex:1}
@@ -774,8 +775,8 @@ function gChkList(arr,wk,dayId,prefix){
 /* ---- Check my form: on-phone body tracking (MediaPipe Pose, self-hosted under fc/) ---- */
 const FC_LIFTS={
   squat:{label:'Squat',tips:['Prop the phone side-on to you, about hip height, 2 to 3 metres away.','Keep your whole body in the picture, head to feet.','Good light helps. Avoid a bright window behind you.'],live:'Depth'},
-  dead:{label:'Deadlift',tips:['Prop the phone side-on to you, about knee to hip height, 2 to 3 metres away.','Keep your whole body and the bar in the picture.','Good light helps. Avoid a bright window behind you.'],live:'Hips'},
-  row:{label:'Row',tips:['Prop the phone side-on to you, about hip height, 2 to 3 metres away.','Keep your whole body in the picture, arms included.','Good light helps. Avoid a bright window behind you.'],live:'Elbow'}
+  dead:{label:'Deadlift',tips:['Prop the phone side-on to you, about knee to hip height, 2 to 3 metres away.','Keep your whole body and the bar in the picture.','Good light helps. Avoid a bright window behind you.'],live:'Hip angle'},
+  row:{label:'Row',tips:['Prop the phone side-on to you, about hip height, 2 to 3 metres away.','Keep your whole body in the picture, arms included.','Good light helps. Avoid a bright window behind you.'],live:'Elbow angle'}
 };
 function fcType(name){const n=String(name||'').toLowerCase();
   if(n==='back squat')return 'squat';
@@ -839,8 +840,8 @@ function fcAnalyzer(lift){
     const r=fcScore(lift,c,A.reps);A.reps.push(r);return r;};
   A.live=function(){const s=A.sm||{};
     if(lift==='squat'&&s.th!=null){const d=Math.round(s.th);return d<=0?'below parallel':d+'° above parallel';}
-    if(lift==='dead'&&s.H!=null)return Math.round(s.H)+'° hip angle';
-    if(lift==='row'&&s.E!=null)return Math.round(s.E)+'° elbow';
+    if(lift==='dead'&&s.H!=null)return Math.round(s.H)+'°';
+    if(lift==='row'&&s.E!=null)return Math.round(s.E)+'°';
     return '';};
   return A;
 }
@@ -1223,7 +1224,8 @@ function renderDayLean(){
         ${hasLast?`<div class="qrow"><button class="qbtn" onclick="quickFill('${id}',0)">Same as last</button><button class="qbtn" onclick="quickFill('${id}',5)">Step up +5 lb</button></div>`:''}
         ${showInf&&openHow.has(id)?`<div class="howto">${exClip(shownName)}<div class="hm"><b>Works:</b> ${esc(showInf.m)}</div><ol>${showInf.c.map(c=>`<li>${esc(c)}</li>`).join('')}</ol></div>`:''}
         ${!isMain&&inf&&openSwap.has(id)?`<div class="swapbox"><div class="note" style="margin-bottom:6px">Equipment taken? Pick a swap for today only:</div>${inf.alt.map((a,i)=>`<button class="swapopt${sw===a?' on':''}" onclick="doSwap('${id}',${i})">${esc(a)}</button>`).join('')}${sw?`<button class="swapopt" onclick="doSwap('${id}',-1)">Back to ${esc(ex.n)}</button>`:''}</div>`:''}
-        <div class="ex-actions"><button class="btn" onclick="startTimer(${ex.rest||90})">Rest ${gRest(ex.rest)}</button>${showInf?`<button class="btn" onclick="toggleHow('${id}')">${openHow.has(id)?'Hide demo':'How to do it'}</button>`:''}${fcType(shownName)?`<button class="btn" onclick="fcOpen('${id}')">Check my form</button>`:''}${!isMain&&inf?`<button class="btn" onclick="toggleSwap('${id}')">Swap</button>`:''}</div>
+        <div class="ex-actions"><button class="btn" onclick="startTimer(${ex.rest||90})">Rest ${gRest(ex.rest)}</button>${showInf?`<button class="btn" onclick="toggleHow('${id}')">${openHow.has(id)?'Hide demo':'How to do it'}</button>`:''}${!isMain&&inf?`<button class="btn" onclick="toggleSwap('${id}')">Swap</button>`:''}</div>
+        ${fcType(shownName)?`<div class="ex-actions fcrow"><button class="btn" onclick="fcOpen('${id}')">Check my form with your camera</button></div>`:''}
       </div>
     </div>`;
   });
