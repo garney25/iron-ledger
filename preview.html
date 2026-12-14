@@ -2799,17 +2799,5 @@ function histRate(x){
   });
 })();
 </script>
-<script>
-(function(){const q=new URLSearchParams(location.search);const fv=q.get('fcv'),ex=q.get('ex');if(!fv||!ex)return;
- setTimeout(async()=>{try{
-  if(state.activeUser!=='garney'&&typeof switchUser==='function')await switchUser('garney');
-  const re=new RegExp(ex,'i');let hit=null;
-  for(const p of activeProgram()){for(const e of dayEx(p.id)){const nm=(!e.main&&swapName(e.id))||e.n;if(re.test(nm)){hit={d:p.id,id:e.id};break;}}if(hit)break;}
-  if(!hit){document.title='FCTEST no exercise';return;}
-  setDay(hit.d);fcOpen(hit.id);
-  let u=fv;try{const b=await (await fetch(fv)).blob();u=URL.createObjectURL(b);}catch(e){document.getElementById('fcVid').crossOrigin='anonymous';}fcStart(true,u);window.__d={n:0,hit:0,err:''};
-  const w=setInterval(()=>{if(typeof fcLm!=='undefined'&&fcLm&&!fcLm.__w){const o=fcLm.detectForVideo.bind(fcLm);fcLm.detectForVideo=(a,b)=>{__d.n++;try{const r=o(a,b);if(r&&r.landmarks&&r.landmarks[0])__d.hit++;return r;}catch(e){__d.err=String(e.message||e).slice(0,80);throw e;}};fcLm.__w=1;}
-   const v=document.getElementById('fcVid');document.title='FCTEST '+(u===fv?'direct':'blob')+' t='+(v?v.currentTime.toFixed(1):'-')+' n='+__d.n+' hit='+__d.hit+' reps='+(document.getElementById('fcReps')||{}).textContent+' err='+__d.err;},500);
- }catch(e){document.title='FCTEST err '+e.message;}},1500);})();
-</script></body>
+</body>
 </html>
