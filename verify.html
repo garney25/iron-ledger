@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>verify</title><pre id="o">running</pre>
+<script>
+(async()=>{const o=document.getElementById('o');const log=s=>o.textContent+='\n'+s;
+const L='https://garney25.github.io/iron-ledger/';const B='https://iron-ledger-f988e-default-rtdb.firebaseio.com/iron-ledger';
+const exp={'index.html':'038315a049a7c0fb','fc/vision_bundle.mjs':'17897aaa970254b6','fc/wasm/vision_wasm_internal.js':'6923fb81cd329cc1','fc/wasm/vision_wasm_internal.wasm':'f576c8eb51efd419','fc/pose_landmarker_lite.task':'59929e1d1ee95287'};
+const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16);
+try{for(const f in exp){const r=await fetch(L+f+'?v='+Date.now(),{cache:'no-store'});const b=await r.arrayBuffer();const h=hx(await crypto.subtle.digest('SHA-256',b));log(f+' '+r.status+' '+(h===exp[f]?'MATCH':'DIFF '+h));}
+ const now=await fetch(B+'/users.json').then(r=>r.json());const bk=await fetch(B+'/backups/2026-12-14-before-formcheck.json').then(r=>r.json());
+ for(const u of Object.keys(bk))log(u+' unchanged since backup: '+(JSON.stringify(now[u])===JSON.stringify(bk[u])));
+ log('DONE');}catch(e){log('ERROR '+e);}})();
+</script>
