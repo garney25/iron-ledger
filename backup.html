@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>backup</title><pre id="o">running</pre>
+<script>
+(async()=>{const B='https://iron-ledger-f988e-default-rtdb.firebaseio.com/iron-ledger';const name='2026-12-14-before-formcheck';
+const o=document.getElementById('o');const log=s=>o.textContent+='\n'+s;
+try{
+ const src=await fetch(B+'/users.json').then(r=>r.text());const data=JSON.parse(src);
+ const ex=await fetch(B+'/backups/'+name+'.json?shallow=true').then(r=>r.text());
+ if(ex!=='null'){log('EXISTS '+ex.slice(0,80));}
+ else{const p=await fetch(B+'/backups/'+name+'.json',{method:'PUT',body:JSON.stringify(data)});log('PUT '+p.status);}
+ const back=await fetch(B+'/backups/'+name+'.json').then(r=>r.json());
+ const canon=x=>JSON.stringify(x,Object.keys(x).sort?undefined:undefined);
+ const same=JSON.stringify(back)===JSON.stringify(data);
+ const sum=u=>{const d=data[u]||{};return u+': logs '+Object.keys(d.logs||{}).length+', updatedAt '+(d.updatedAt?new Date(d.updatedAt).toISOString():'-');};
+ log('IDENTICAL '+same);log('users '+Object.keys(data).join(','));Object.keys(data).forEach(u=>log(sum(u)));log('bytes '+src.length);log('DONE');
+}catch(e){log('ERROR '+e);}
+})();
+</script>
