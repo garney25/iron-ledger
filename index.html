@@ -1200,7 +1200,7 @@ function fcLoop(){
     fcDraw(v,lm,f);
     const need=fcNeedMsg(f,fcS.lift);
     fcMsg(need&&fcCfg(fcS.lift).tips===FC_TIP_FRONT?need.replace('side-on to','facing'):need);
-    const ev=f?fcS.A.push(f,t):null;
+    const ev=f&&(FC_LIFTS[fcS.lift]||!need)?fcS.A.push(f,t):null;
     const lv=document.getElementById('fcLive');if(lv)lv.textContent=fcS.A.live()?fcCfg(fcS.lift).live+': '+fcS.A.live():'';
     if(ev)fcOnRep(ev);
   }
