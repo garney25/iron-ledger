@@ -1084,7 +1084,7 @@ async function fcLoadModel(cpu){
   return fcLm;
 }
 /* saved sets: kept only on this phone (IndexedDB), newest FC_KEEP kept */
-const FC_DB='iron-ledger-formcheck',FC_KEEP=30;
+const FC_DB='iron-ledger-formcheck',FC_KEEP=20;
 function fcDb(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open(FC_DB,1);}catch(e){return rej(e);}
   r.onupgradeneeded=()=>{r.result.createObjectStore('sets',{keyPath:'id'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function fcDbTx(mode,fn){const db=await fcDb();return new Promise((res,rej)=>{const tx=db.transaction('sets',mode);const st=tx.objectStore('sets');let out;
@@ -1175,7 +1175,7 @@ function fcRecStart(){
     const c=document.getElementById('fcCan');const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
     const mime=types.find(t=>{try{return MediaRecorder.isTypeSupported(t);}catch(e){return false;}})||'';
     const ms=c.captureStream(30);
-    const r=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000});
+    const r=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:1200000}:{videoBitsPerSecond:1200000});
     r.ondataavailable=e=>{if(e.data&&e.data.size)fcS&&fcS.chunks.push(e.data);};
     fcS.recMime=(r.mimeType||mime||'video/webm').split(';')[0];
     r.start(1000);fcS.rec=r;fcS.recT0=performance.now();
@@ -1262,7 +1262,7 @@ function fcResultHtml(rec,o){
    ${rec.partials?`<div class="note">${rec.partials===1?'One half rep was':rec.partials+' half reps were'} not counted because they stopped short.</div>`:''}
    ${rec.loss!=null&&rec.loss>=30?`<div class="note">Your last rep took ${rec.loss}% longer to lift than your first, so the set was close to your limit.</div>`:''}
    <div class="fc-reptable">${rec.repList.map((r,i)=>`<div class="fc-rep"><span>Rep ${i+1}</span><b>${r.score}</b><span>${r.up?('up in '+r.up.toFixed(1)+' s'):''}</span>${o.vid&&r.t!=null?`<button class="fc-jump" onclick="fcSeek(${r.t.toFixed(2)})">Watch</button>`:''}<span class="fc-repnote">${esc(r.note)}</span></div>`).join('')}</div>
-   <div class="note" style="margin-top:8px">Body tracking cannot see a rounded back or where the weight sits in your feet. Use it as a second pair of eyes, not a coach.</div></div>`;
+   <div class="note" style="margin-top:8px">${FC_LIFTS[fcType(rec.name)||fcS.lift]?'Body tracking cannot see a rounded back or where the weight sits in your feet.':'Body tracking only sees your outline from one side, so film side-on for the best read.'} Use it as a second pair of eyes, not a coach.</div></div>`;
 }
 function fcShowResult(rec,o){
   fcRevoke();let vid='';
@@ -1276,7 +1276,7 @@ function fcShowResult(rec,o){
 }
 /* recordings from some browsers report no length until played through; this makes seeking work */
 function fcFixDur(p){p.addEventListener('loadedmetadata',()=>{if(p.duration===Infinity||isNaN(p.duration)){const f=()=>{p.removeEventListener('timeupdate',f);p.currentTime=0;};p.addEventListener('timeupdate',f);try{p.currentTime=1e7;}catch(e){}}},{once:true});}
-function fcSeek(t){const p=document.getElementById('fcPlay');if(!p)return;try{p.currentTime=Math.max(0,t);p.play();}catch(e){}p.scrollIntoView({block:'nearest',behavior:'smooth'});}
+function fcSeek(t){const p=document.getElementById('fcPlay');if(!p)return;try{p.muted=true;p.currentTime=Math.max(0,t);const pr=p.play();if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}p.scrollIntoView({block:'nearest',behavior:'smooth'});}
 async function fcWatch(id){const all=await fcAllSets();const rec=all.find(s=>s.id===id);if(!rec||!fcS)return;
   const st=document.getElementById('fcStage');if(st)st.hidden=true;fcShowResult(rec,{fresh:false});document.getElementById('fc').scrollTop=0;}
 async function fcDelete(id){if(!confirm('Delete this saved video from your phone?'))return;await fcDelSet(id);if(fcS)fcAgain();}
