@@ -1227,7 +1227,7 @@ function renderDayLean(){
         ${showInf&&openHow.has(id)?`<div class="howto">${exClip(shownName)}<div class="hm"><b>Works:</b> ${esc(showInf.m)}</div><ol>${showInf.c.map(c=>`<li>${esc(c)}</li>`).join('')}</ol></div>`:''}
         ${!isMain&&inf&&openSwap.has(id)?`<div class="swapbox"><div class="note" style="margin-bottom:6px">Equipment taken? Pick a swap for today only:</div>${inf.alt.map((a,i)=>`<button class="swapopt${sw===a?' on':''}" onclick="doSwap('${id}',${i})">${esc(a)}</button>`).join('')}${sw?`<button class="swapopt" onclick="doSwap('${id}',-1)">Back to ${esc(ex.n)}</button>`:''}</div>`:''}
         <div class="ex-actions"><button class="btn" onclick="startTimer(${ex.rest||90})">Rest ${gRest(ex.rest)}</button>${showInf?`<button class="btn" onclick="toggleHow('${id}')">${openHow.has(id)?'Hide demo':'How to do it'}</button>`:''}${!isMain&&inf?`<button class="btn" onclick="toggleSwap('${id}')">Swap</button>`:''}</div>
-        ${fcType(shownName)?`<div class="ex-actions fcrow"><button class="btn" onclick="fcOpen('${id}')">Check my form with your camera</button></div>`:''}
+        ${fcType(shownName)?`<div class="ex-actions fcrow"><button class="btn" onclick="fcOpen('${id}')">Check my form</button></div>`:''}
       </div>
     </div>`;
   });
