@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>bk</title><pre id="o">running</pre>
+<script>
+/* ?name=BACKUP_NAME  -> copy /users to /backups/NAME (only if absent), read back, compare.
+   ?cmp=BACKUP_NAME   -> compare live /users with /backups/NAME, per user (read-only). */
+(async()=>{const B='https://iron-ledger-f988e-default-rtdb.firebaseio.com/iron-ledger';
+const q=new URLSearchParams(location.search);const o=document.getElementById('o');const log=s=>o.textContent+='\n'+s;
+const hx=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16);
+const sum=async(u,d)=>{d=d||{};const lg=Object.keys(d.logs||{}).length;const ar=d.archive?JSON.stringify(d.archive).length:0;
+  return u+': logs '+lg+(d.prev&&d.prev.logs?' prevlogs '+Object.keys(d.prev.logs).length:'')+', sessions '+Object.keys(d.sessions||{}).length+', runs '+Object.keys(d.runs||{}).length+', weights '+((d.weights||[]).length)+(ar?', archive bytes '+ar:'')+', updatedAt '+(d.updatedAt?new Date(d.updatedAt).toISOString():'-')+', sha '+await hx(JSON.stringify(d));};
+try{
+ if(/^[0-9a-z-]{6,60}$/.test(q.get('name')||'')){const name=q.get('name');
+  const src=await fetch(B+'/users.json',{cache:'no-store'}).then(r=>r.text());const data=JSON.parse(src);
+  const ex=await fetch(B+'/backups/'+name+'.json?shallow=true',{cache:'no-store'}).then(r=>r.text());
+  if(ex!=='null'){log('EXISTS already, not overwritten');}
+  else{const p=await fetch(B+'/backups/'+name+'.json',{method:'PUT',body:JSON.stringify(data)});log('PUT '+p.status);}
+  const back=await fetch(B+'/backups/'+name+'.json',{cache:'no-store'}).then(r=>r.json());
+  log('IDENTICAL '+(JSON.stringify(back)===JSON.stringify(data)));log('bytes '+src.length);
+  for(const u of Object.keys(data))log(await sum(u,data[u]));
+ }
+ if(/^[0-9a-z-]{6,60}$/.test(q.get('cmp')||'')){const name=q.get('cmp');
+  const now=await fetch(B+'/users.json',{cache:'no-store'}).then(r=>r.json());const bk=await fetch(B+'/backups/'+name+'.json',{cache:'no-store'}).then(r=>r.json());
+  for(const u of new Set([...Object.keys(bk||{}),...Object.keys(now||{})])){log(u+' unchanged since '+name+': '+(JSON.stringify(now[u])===JSON.stringify(bk[u])));log('  now '+await sum(u,now[u]));}
+ }
+ log('DONE');}catch(e){log('ERROR '+e);}})();
+</script>
