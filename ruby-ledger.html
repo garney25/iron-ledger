@@ -549,6 +549,9 @@ body.mv-on .nav,body.mv-on .timer{display:none}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 100px);transform:translateX(-50%);z-index:60;background:var(--elevate);color:var(--ink);border:1px solid var(--hair);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;white-space:nowrap}
 .toast.show{opacity:1}
 .weeks{justify-content:flex-start;gap:8px}
+#histPanel .bk-row{gap:2px!important}
+#histPanel .bk-col{min-width:0;overflow:hidden}
+#histPanel .bk-l{font-size:8px!important;letter-spacing:0!important;overflow:hidden;text-overflow:clip}
 .weeks .wk{flex:0 0 46px;min-width:46px}
 body[data-user="garney"] .weeks .wk small{font-size:11px;white-space:nowrap}
 
@@ -1447,7 +1450,7 @@ function renderSetup(){
   const cust=el("div","card");
   const edited=Object.keys(S.custom||{}).filter(k=>/^P[1-4]-\w+$/.test(k)&&hasCustomKey(k)).sort();
   const nm=k=>{const m=k.match(/^P(\d)-(\w+)$/);return "Phase "+m[1]+" "+(DAYS[m[2]]?DAYS[m[2]].title:m[2]);};
-  cust.innerHTML=`<h3>Program edits</h3><div class="cd">${edited.length?`You've customised: <b>${edited.map(nm).join(", ")}</b>. Edits apply to every week of that phase.`:`No custom edits yet. On any workout, tap ✎ on an exercise to rename it, change sets, or remove it — or “＋ Add exercise”.`}</div>`;
+  cust.innerHTML=`<h3>Program edits</h3><div class="cd">${edited.length?`You've customised: <b>${edited.map(nm).join(", ")}</b>. Edits apply to every week of that phase.`:`No custom edits yet. On any workout, open an exercise and tap “Edit this exercise” to rename it, change sets or remove it, or use “＋ Add exercise”.`}</div>`;
   if(edited.length){const br=el("div","btnrow");edited.forEach(k=>{const b=el("button","btn","Reset "+nm(k));b.onclick=()=>{delete S.custom[k];save();renderSetup();renderTrain();toast(nm(k)+" reset");};br.appendChild(b);});cust.appendChild(br);}
   host.appendChild(cust);
 
