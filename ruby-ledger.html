@@ -747,8 +747,16 @@ function importLegacy(L){
   if(L.maxes)Object.keys(L.maxes).forEach(k=>{if(S.maxes[k]==null)S.maxes[k]=L.maxes[k];});
 }
 async function getJSON(url){try{const r=await fetch(url+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return {ok:false};return {ok:true,data:await r.json()};}catch(e){return {ok:false};}}
-async function cloudPull(){const g=await getJSON(CLOUD);if(g.ok&&g.data){S=mergeState(S,g.data);return true;}return false;}
-async function cloudPush(){if(PREVIEW)return false;try{const r=await fetch(CLOUD,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(S)});return r.ok;}catch(e){return false;}}
+/* Data safety: only write to the cloud after this visit has read the cloud copy, and never write an
+   empty save over a cloud copy that has history. Stops a new phone or a dropped connection wiping data. */
+let cloudRead=false,cloudHadData=false;
+function isBlankSave(x){if(!x)return true;const has=o=>o&&typeof o==="object"&&Object.keys(o).length>0;
+  return !has(x.logs)&&!has(x.done)&&!has(x.runs)&&!has(x.cores)&&!has(x.notes)&&!(x.archive&&x.archive.length)&&!(x.bw&&x.bw.length)&&!has(x.prev)&&(x.cycle||1)===1;}
+async function cloudPull(){const g=await getJSON(CLOUD);if(g.ok){cloudRead=true;if(g.data&&!isBlankSave(g.data))cloudHadData=true;}if(g.ok&&g.data){S=mergeState(S,g.data);return true;}return false;}
+async function cloudPush(){if(PREVIEW)return false;
+  if(!cloudRead){await cloudPull();if(!cloudRead)return false;try{renderAll();}catch(e){}}
+  if(cloudHadData&&isBlankSave(S))return false;
+  try{const r=await fetch(CLOUD,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(S)});return r.ok;}catch(e){return false;}}
 async function readLocal(key){const s=stor();
   if(s){try{const r=await s.get(key);if(r&&r.value)return JSON.parse(r.value);}catch(e){}}
   if(localOK()){try{const v=localStorage.getItem(key);if(v)return JSON.parse(v);}catch(e){}}

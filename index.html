@@ -1959,10 +1959,19 @@ function mergeUser(l,r){
   const rm={};[l.runs||{},r.runs||{}].forEach(src=>Object.keys(src).forEach(k=>{const v=src[k];if(!v||typeof v!=='object')return;if(!rm[k]||(v.updatedAt||0)>(rm[k].updatedAt||0))rm[k]=v;}));m.runs=rm;
   return m;
 }
+/* Data safety: this device only writes a profile to the cloud after it has read that profile
+   from the cloud at least once this visit, and it never writes an empty profile over a cloud copy
+   that has history. Stops a new phone or a failed connection from wiping saved data. */
+const cloudRead={},cloudHadData={};
+function isBlankUser(u){if(!u)return true;const has=o=>o&&typeof o==='object'&&Object.keys(o).length>0;
+  return !has(u.logs)&&!(u.weights&&u.weights.length)&&!has(u.prev)&&(u.cycle||1)===1&&!has(u.sessions)&&!has(u.runs)&&!(u.maxes&&Object.values(u.maxes).some(v=>v!=null));}
 async function cloudPush(){
   if(!state.syncUrl)return 'nosync';
+  const who=state.activeUser;
+  if(!cloudRead[who]){const ok=await cloudPull(who);if(!ok)return 'fail';try{renderNav();renderDay();}catch(e){}}
+  if(cloudHadData[who]&&isBlankUser(state.users[who]))return 'fail';
   try{
-    const r=await fetch(cloudPath(state.activeUser),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(U())});
+    const r=await fetch(cloudPath(state.activeUser),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(state.users[who])});
     return r.ok?'ok':'fail';
   }catch(e){return 'fail';}
 }
@@ -1973,6 +1982,7 @@ async function cloudPull(user){
     if(!r.ok)return false;
     const remote=await r.json();
     state.users[user]=mergeUser(state.users[user],remote);
+    cloudRead[user]=true;if(remote&&!isBlankUser(remote))cloudHadData[user]=true;
     return true;
   }catch(e){}
   return false;
