@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>chk</title><pre id="o">running</pre>
+<script>
+/* ?f=path:sha16,path:sha16  -> fetch live GitHub Pages files and compare SHA-256 prefixes (read-only) */
+(async()=>{const o=document.getElementById('o');const log=s=>o.textContent+='\n'+s;const L='https://garney25.github.io/iron-ledger/';
+const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16);
+try{for(const pair of (new URLSearchParams(location.search).get('f')||'').split(',')){const [f,h]=pair.split(':');if(!/^[a-z0-9_.\/-]+$/i.test(f))continue;
+ const r=await fetch(L+f+'?v='+Date.now(),{cache:'no-store'});const g=hx(await crypto.subtle.digest('SHA-256',await r.arrayBuffer()));log(f+' '+r.status+' '+(g===h?'MATCH':'DIFF '+g));}
+ log('DONE');}catch(e){log('ERROR '+e);}})();
+</script>
