@@ -548,7 +548,9 @@ body.mv-on .nav,body.mv-on .timer{display:none}
 .sheet-actions{display:flex;gap:8px;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 100px);transform:translateX(-50%);z-index:60;background:var(--elevate);color:var(--ink);border:1px solid var(--hair);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;white-space:nowrap}
 .toast.show{opacity:1}
-.weeks .wk{flex:1 0 36px}
+.weeks{justify-content:flex-start;gap:8px}
+.weeks .wk{flex:0 0 46px;min-width:46px}
+body[data-user="garney"] .weeks .wk small{font-size:11px;white-space:nowrap}
 
 .il.rbtools{margin-top:6px}
 .rbdemo{flex:none;margin-left:auto;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--pink);font:inherit;font-size:12.5px;font-weight:600}
@@ -1044,7 +1046,7 @@ function renderTrain(){
   const day=S.day,p=dayPlan(day),W=wk();const pg=proteinG();
   clearInterval(rbLiveInt);rbLiveInt=null;
   root.appendChild(progressBar(day));
-  const sub=DOW_NAME[day]+' · '+p.eyebrow+' · week '+S.week+' of 12 ('+String(W.phaseName).toLowerCase()+')'+((S.cycle||1)>1?' · round '+S.cycle:'');
+  const sub=(String(p.eyebrow).indexOf(DOW_NAME[day])===0?p.eyebrow:DOW_NAME[day]+' · '+p.eyebrow)+' · week '+S.week+' of 12 ('+String(W.phaseName).toLowerCase()+')'+((S.cycle||1)>1?' · round '+S.cycle:'');
   const chips=[];
   if(p.type==="lift"){const st=rbDayStats(day);const live=st.t0&&st.sets<st.total&&(Date.now()-st.t1)<3*3600000;
     chips.push(`<span><b>${st.sets} of ${st.total}</b> sets</span>`,`<span>Time <b id="rbLiveDur">${st.t0?fmtDur((live?Date.now():st.t1)-st.t0):'not started'}</b></span>`);
