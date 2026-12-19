@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><title>restore</title><pre id="o">running</pre>
+<script>
+/* Restore Garney's Iron Ledger profile from /backups/2026-12-14-before-allex, merged with anything in the current record.
+   Dry run unless ?go=1. Touches only /users/garney (plus a fresh backup copy under /backups). */
+(async()=>{const B='https://iron-ledger-f988e-default-rtdb.firebaseio.com/iron-ledger';const q=new URLSearchParams(location.search);
+const o=document.getElementById('o');const log=s=>o.textContent+='\n'+s;const J=x=>JSON.stringify(x);
+const get=p=>fetch(B+p+(p.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('GET '+p+' '+r.status);return r.json();});
+const cnt=(u,tag)=>{u=u||{};return tag+': cycle '+(u.cycle||1)+', logs '+Object.keys(u.logs||{}).length+', sets done '+Object.values(u.logs||{}).flat().filter(r=>r&&r.done).length+', prev logs '+Object.keys((u.prev&&u.prev.logs)||{}).length+', checks '+Object.keys(u.checks||{}).length+', weights '+(u.weights||[]).length+', maxes '+J(u.maxes||{})+', sessions '+Object.keys(u.sessions||{}).length+', runs '+Object.keys(u.runs||{}).length+', accent '+u.accent+', updatedAt '+(u.updatedAt?new Date(u.updatedAt).toISOString():'-');};
+const sc=r=>((r&&r.done)?2:0)+((r&&r.w!=null)?1:0)+((r&&r.r!=null)?1:0);
+const mergeRows=(a,b)=>{const n=Math.max(a?a.length:0,b?b.length:0),out=[];for(let i=0;i<n;i++){const x=a&&a[i],y=b&&b[i];out[i]=!x?y:!y?x:(sc(y)>sc(x)?y:x);}return out;};
+try{
+ const go=q.get('go')==='1';const FB='2026-12-19-before-garney-restore';
+ const all=await get('/users.json');
+ if(go){const ex=await fetch(B+'/backups/'+FB+'.json?shallow=true',{cache:'no-store'}).then(r=>r.text());
+   if(ex==='null'){const p=await fetch(B+'/backups/'+FB+'.json',{method:'PUT',body:J(all)});log('fresh backup PUT '+p.status);}else log('fresh backup already there');
+   const back=await get('/backups/'+FB+'.json');if(J(back)!==J(all))throw new Error('fresh backup does not match, stopping');log('fresh backup IDENTICAL true');}
+ const cur=all.garney||{};const bk=await get('/backups/2026-12-14-before-allex/garney.json');
+ log(cnt(cur,'NOW   '));log(cnt(bk,'BACKUP'));
+ if((cur.cycle||1)>(bk.cycle||1))throw new Error('current record is on a newer cycle, stopping');
+ const m=JSON.parse(J(bk));
+ m.logs=m.logs||{};Object.keys(cur.logs||{}).forEach(k=>{m.logs[k]=m.logs[k]?mergeRows(m.logs[k],cur.logs[k]):cur.logs[k];});
+ m.checks=m.checks||{};Object.keys(cur.checks||{}).forEach(k=>{if(cur.checks[k])m.checks[k]=true;else if(!(k in m.checks))m.checks[k]=false;});
+ const wm={};(m.weights||[]).forEach(w=>wm[w.d]=w);(cur.weights||[]).forEach(w=>wm[w.d]=w);m.weights=Object.values(wm).sort((a,b)=>a.d.localeCompare(b.d));
+ m.maxes=m.maxes||{};Object.keys(cur.maxes||{}).forEach(k=>{if(m.maxes[k]==null&&cur.maxes[k]!=null)m.maxes[k]=cur.maxes[k];});
+ ['sessions','swaps','runs','program'].forEach(f=>{if(cur[f]&&typeof cur[f]==='object')m[f]=Object.assign({},m[f]||{},cur[f]);});
+ ['programPlan','moveUnit'].forEach(f=>{if(cur[f]!=null)m[f]=cur[f];});
+ m.updatedAt=Date.now();
+ log(cnt(m,'MERGED'));
+ const lostBk=Object.keys(bk.logs||{}).filter(k=>!m.logs[k]),lostCur=Object.keys(cur.logs||{}).filter(k=>!m.logs[k]);
+ log('backup log keys kept: '+(lostBk.length===0)+', current log keys kept: '+(lostCur.length===0));
+ if(go){const p=await fetch(B+'/users/garney.json',{method:'PUT',body:J(m)});log('restore PUT '+p.status);
+   const after=await get('/users.json');log('readback matches merged: '+(J(after.garney)===J(m)));log(cnt(after.garney,'AFTER '));
+   Object.keys(all).filter(u=>u!=='garney').forEach(u=>log(u+' unchanged: '+(J(after[u])===J(all[u]))));}
+ log('DONE '+(go?'(written)':'(dry run, nothing written)'));
+}catch(e){log('ERROR '+e.message);}})();
+</script>

@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>view</title><style>body{margin:0}iframe{border:0;width:100%;height:100vh}</style>
+<iframe id="f"></iframe>
+<script>
+/* Opens the LIVE Iron Ledger code read-only: cloud reads allowed, every cloud write blocked, fresh storage. */
+(async()=>{const src=await fetch('https://garney25.github.io/iron-ledger/index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
+const guard=`<script>localStorage.clear();window.__blocked=0;const _f=window.fetch.bind(window);window.fetch=(u,o)=>{if(o&&o.method&&o.method!=='GET'){window.__blocked++;return Promise.resolve({ok:false,status:403,json:async()=>null});}return _f(u,o);};<\/script>`;
+document.getElementById('f').srcdoc=src.replace('<head>','<head>'+guard);})();
+</script>
