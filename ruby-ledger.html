@@ -669,7 +669,7 @@ function localOK(){try{localStorage.setItem("__rl_t","1");localStorage.removeIte
 const mergeLogs=LG.mergeLogs;
 function runScore(r){if(!r)return -1;return (r.dist?1:0)+(r.time?1:0)+(r.reps?1:0)+(r.act?1:0)+(r.note?1:0);}
 function mergeArchive(a,b){const m={};[...LG.toList(b),...LG.toList(a)].forEach(x=>{if(!x||!x.id)return;const o=m[x.id];
-  m[x.id]=o?Object.assign({},o,x,{logs:mergeLogs(o.logs,x.logs),done:Object.assign({},o.done,x.done),notes:Object.assign({},o.notes,x.notes),checks:Object.assign({},o.checks,x.checks)}):x;});
+  m[x.id]=o?Object.assign({},o,x,{logs:mergeLogs(x.logs,o.logs),done:Object.assign({},o.done,x.done),notes:Object.assign({},o.notes,x.notes),checks:Object.assign({},o.checks,x.checks)}):x;});
   return Object.values(m).sort((p,q)=>String(p.id).localeCompare(String(q.id)));}
 /* Everything that arrives from the cloud or a backup is checked here before the app uses it. */
 function cleanSave(x){
@@ -706,7 +706,7 @@ function mergeState(l,r){
   const lc=l.cycle||1,rc=r.cycle||1;
   if(lc!==rc){const hi=lc>rc?l:r;m.cycle=hi.cycle;m.prev=hi.prev||null;ROUND_KEYS.forEach(k=>{m[k]=Object.assign({},hi[k]);});m.adv=hi.adv||null;}
   else{
-    m.cycle=lc;m.prev=newer.prev||older.prev||null;m.logs=mergeLogs(older.logs,newer.logs);
+    m.cycle=lc;m.prev=newer.prev||older.prev||null;m.logs=mergeLogs(r.logs,l.logs);
     ['checks','done','cores','notes','swaps'].forEach(k=>{m[k]=Object.assign({},older[k],newer[k]);});m.moves=late(older.moves,newer.moves);m.cut=late(older.cut,newer.cut);
     m.sessions={};new Set([...Object.keys(older.sessions||{}),...Object.keys(newer.sessions||{})]).forEach(k=>{m.sessions[k]=Object.assign({},(older.sessions||{})[k],(newer.sessions||{})[k]);});
     m.runs={};new Set([...Object.keys(l.runs||{}),...Object.keys(r.runs||{})]).forEach(k=>{const a=newer.runs&&newer.runs[k],b=older.runs&&older.runs[k];m.runs[k]=runScore(b)>runScore(a)?b:(a||b);});

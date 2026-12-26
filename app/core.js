@@ -9,7 +9,7 @@ function weekStart(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDat
 
 /* ---------- merging two copies of the same log ---------- */
 function rowScore(r){return ((r&&r.done)?2:0)+((r&&r.w!=null)?1:0)+((r&&r.r!=null)?1:0);}
-/* u = when the row was last edited. When both copies know that, the later edit wins; otherwise the fuller row wins, and if they are equally full, the edited one. */
+/* u = when the row was last edited. When both copies know that, the later edit wins; otherwise the fuller row wins, and if they are equally full, the edited one. With no edit time on either, a wins: callers pass the cloud's copy first. */
 function mergeRows(a,b){
   const len=Math.max(a?a.length:0,b?b.length:0),out=[];
   for(let i=0;i<len;i++){const x=a&&a[i],y=b&&b[i];
@@ -21,7 +21,7 @@ function mergeRows(a,b){
 function mergeLogs(a,b){const o={};new Set([...Object.keys(a||{}),...Object.keys(b||{})]).forEach(k=>{o[k]=mergeRows(a&&a[k],b&&b[k]);});return o;}
 /* ---------- every finished round is kept, not just the last one ---------- */
 const ROUND_MAPS=['sessions','swaps','done','notes','cores','runs','checks','custom','program'];
-function mergeRound(a,b){if(!a)return b;if(!b)return a;const o=Object.assign({},a,b);o.logs=mergeLogs(a.logs,b.logs);
+function mergeRound(a,b){if(!a)return b;if(!b)return a;const o=Object.assign({},a,b);o.logs=mergeLogs(b.logs,a.logs);
   ROUND_MAPS.forEach(k=>{if(a[k]||b[k])o[k]=Object.assign({},a[k],b[k]);});return o;}
 function mergeRounds(a,b){const o={};new Set([...Object.keys(a||{}),...Object.keys(b||{})]).forEach(k=>{o[k]=mergeRound(a&&a[k],b&&b[k]);});return o;}
 function has(o){return !!(o&&typeof o==='object'&&Object.keys(o).length);}

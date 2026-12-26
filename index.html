@@ -1542,7 +1542,7 @@ function mergeUser(l,r){
   m.rounds=LG.foldRounds(l,r);
   const lc=l.cycle||1,rc=r.cycle||1,mix=(a,b)=>{const o=Object.assign({},a);Object.keys(b||{}).forEach(k=>{const v=b[k];o[k]=(v&&typeof v==='object'&&o[k]&&typeof o[k]==='object')?Object.assign({},o[k],v):v;});return o;};
   if(lc!==rc){const hi=lc>rc?l:r;m.cycle=hi.cycle;m.prev=hi.prev||null;['logs','checks','sessions','swaps','moves','cut'].forEach(k=>{m[k]=Object.assign({},hi[k]);});m.adv=hi.adv||null;}
-  else{m.cycle=lc;m.prev=newer.prev||older.prev||null;m.logs=LG.mergeLogs(older.logs,newer.logs);m.checks=Object.assign({},older.checks,newer.checks);m.sessions=mix(older.sessions,newer.sessions);m.swaps=Object.assign({},older.swaps,newer.swaps);m.moves=late(older.moves,newer.moves);m.cut=late(older.cut,newer.cut);m.adv=((older.adv&&older.adv.u)||0)>((newer.adv&&newer.adv.u)||0)?older.adv:(newer.adv||older.adv||null);}
+  else{m.cycle=lc;m.prev=newer.prev||older.prev||null;m.logs=LG.mergeLogs(r.logs,l.logs);m.checks=Object.assign({},older.checks,newer.checks);m.sessions=mix(older.sessions,newer.sessions);m.swaps=Object.assign({},older.swaps,newer.swaps);m.moves=late(older.moves,newer.moves);m.cut=late(older.cut,newer.cut);m.adv=((older.adv&&older.adv.u)||0)>((newer.adv&&newer.adv.u)||0)?older.adv:(newer.adv||older.adv||null);}
   const rm={};[l.runs||{},r.runs||{}].forEach(src=>Object.keys(src).forEach(k=>{const v=src[k];if(!v||typeof v!=='object')return;if(!rm[k]||(v.updatedAt||0)>(rm[k].updatedAt||0))rm[k]=v;}));m.runs=rm;
   return m;
 }
