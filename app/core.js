@@ -9,13 +9,13 @@ function weekStart(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDat
 
 /* ---------- merging two copies of the same log ---------- */
 function rowScore(r){return ((r&&r.done)?2:0)+((r&&r.w!=null)?1:0)+((r&&r.r!=null)?1:0);}
-/* u = when the row was last edited. When both copies know that, the later edit wins; otherwise the fuller row wins. */
+/* u = when the row was last edited. When both copies know that, the later edit wins; otherwise the fuller row wins, and if they are equally full, the edited one. */
 function mergeRows(a,b){
   const len=Math.max(a?a.length:0,b?b.length:0),out=[];
   for(let i=0;i<len;i++){const x=a&&a[i],y=b&&b[i];
     if(!x){out[i]=y;continue;}if(!y){out[i]=x;continue;}
     if(x.u&&y.u){out[i]=y.u>x.u?y:x;continue;}
-    out[i]=rowScore(y)>rowScore(x)?y:x;}
+    const d=rowScore(y)-rowScore(x);out[i]=d>0||(!d&&y.u&&!x.u)?y:x;}
   return out;
 }
 function mergeLogs(a,b){const o={};new Set([...Object.keys(a||{}),...Object.keys(b||{})]).forEach(k=>{o[k]=mergeRows(a&&a[k],b&&b[k]);});return o;}
