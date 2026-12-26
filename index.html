@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191b">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://iron-ledger-f988e-default-rtdb.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://iron-ledger-f988e-default-rtdb.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://ledger-helper.garney25.workers.dev; frame-src https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Iron Ledger</title>
 <link rel="manifest" href="app/iron.webmanifest">
@@ -448,6 +448,7 @@ body.mv-on .nav,body.mv-on .timer{display:none}
 <script src="app/video.js"></script>
 <script src="app/account.js"></script>
 <script src="app/plans.js"></script>
+<script src="app/oneoff.js"></script>
 <script src="app/food.js"></script>
 <script>
 /* ================= PROGRAM ================= */
@@ -1464,7 +1465,7 @@ function moveCard(day){
 /* ================= STATE / STORAGE / SYNC ================= */
 const KEY='iron-ledger-v1';
 const USERS=['garney','shane'];
-function blankUser(start){return {logs:{},checks:{},weights:[],maxes:{},goal:210,start:start||null,cycle:1,prev:null,program:null,programPlan:null,sessions:{},swaps:{},runs:{},moveUnit:null,bar:DEFAULT_BAR,plates:DEFAULT_PLATES.slice(),accent:0,rounds:{},steps:{},pins:{},adv:null,moves:{},cut:{},plans:{},planOn:'',wdel:{},updatedAt:0};}
+function blankUser(start){return {logs:{},checks:{},weights:[],maxes:{},goal:210,start:start||null,cycle:1,prev:null,program:null,programPlan:null,sessions:{},swaps:{},runs:{},moveUnit:null,bar:DEFAULT_BAR,plates:DEFAULT_PLATES.slice(),accent:0,rounds:{},steps:{},pins:{},adv:null,moves:{},cut:{},plans:{},planOn:'',wdel:{},extra:{},updatedAt:0};}
 let state={v:3,activeUser:'garney',week:1,day:'sun',syncUrl:'',theme:'system',users:{garney:blankUser(193),shane:blankUser(null)}};
 function U(){return state.users[state.activeUser];}
 function migrate(s){
@@ -1517,7 +1518,7 @@ function cleanUser(u){
   o.weights=LG.toList(o.weights).filter(w=>w&&LG.isDate(w.d)&&nz(w.lbs)>0).map(w=>{const x={d:w.d,lbs:nz(w.lbs)};if(nz(w.t))x.t=nz(w.t);return x;});
   o.logs=LG.cleanLogs(o.logs);o.rounds=LG.cleanRounds(o.rounds);if(o.prev&&typeof o.prev==='object')o.prev=Object.assign({},o.prev,{cycle:nz(o.prev.cycle)||1,logs:LG.cleanLogs(o.prev.logs)});else o.prev=null;
   if(o.program&&typeof o.program==='object'){const p={};Object.keys(o.program).forEach(d=>{const L=LG.toList(o.program[d]).map(LG.cleanEx).filter(Boolean);if(L.length)p[d]=L;});o.program=Object.keys(p).length?p:null;}else o.program=null;
-  const pl={};Object.keys(o.plans||{}).forEach(k=>{const p=o.plans[k],id=LG.idOk(k);if(!p||id!==k)return;if(p.del){pl[k]={id,del:true,u:nz(p.u)||0};return;}const c=LG.cleanPlan(p,Object.keys(p.days||{}).filter(d=>/^[a-z]{3}$/.test(d)));if(!c)return;Object.keys(c.days).forEach(d=>{const src=LG.toList(p.days[d].ex);c.days[d].ex.forEach((e,i)=>{e.id=LG.idOk(src[i]&&src[i].id)||e.id;});});pl[k]=Object.assign(c,{id,made:nz(p.made)||0,u:nz(p.u)||0,src:'ai'});});o.plans=pl;o.planOn=LG.idOk(o.planOn);
+  const pl={};Object.keys(o.plans||{}).forEach(k=>{const p=o.plans[k],id=LG.idOk(k);if(!p||id!==k)return;if(p.del){pl[k]={id,del:true,u:nz(p.u)||0};return;}const c=LG.cleanPlan(p,Object.keys(p.days||{}).filter(d=>/^[a-z]{3}$/.test(d)));if(!c)return;Object.keys(c.days).forEach(d=>{const src=LG.toList(p.days[d].ex);c.days[d].ex.forEach((e,i)=>{e.id=LG.idOk(src[i]&&src[i].id)||e.id;});});pl[k]=Object.assign(c,{id,made:nz(p.made)||0,u:nz(p.u)||0,src:'ai'});});o.plans=pl;o.planOn=LG.idOk(o.planOn);o.extra=LG.cleanExtra(o.extra);
   ['steps','pins','moves','cut','wdel','checks','sessions','swaps','runs'].forEach(k=>{if(!o[k]||typeof o[k]!=='object')o[k]={};});
   Object.keys(o.sessions).forEach(k=>{const s=o.sessions[k];if(s&&typeof s==='object'&&s.rating&&!['Easy','Right','Hard'].includes(s.rating))s.rating='';});
   if(o.adv&&typeof o.adv==='object')o.adv={c:nz(o.adv.c)||1,w:nz(o.adv.w)||1,u:nz(o.adv.u)||0};else o.adv=null;
@@ -1539,7 +1540,7 @@ function mergeUser(l,r){
   const wm={};[older.weights||[],newer.weights||[]].forEach(L=>L.forEach(w=>{const h=wm[w.d];if(!h||(w.t||0)>=(h.t||0))wm[w.d]=w;}));
   m.weights=Object.values(wm).filter(w=>!((m.wdel[w.d]||0)>(w.t||0))).sort((a,b)=>a.d.localeCompare(b.d));
   m.steps=Object.assign({},older.steps,newer.steps);m.pins=late(older.pins,newer.pins);m.plans=late(older.plans,newer.plans);m.planOn=newer.planOn||'';
-  m.rounds=LG.foldRounds(l,r);
+  m.rounds=LG.foldRounds(l,r);m.extra=LG.mergeExtra(l.extra,r.extra);
   const lc=l.cycle||1,rc=r.cycle||1,mix=(a,b)=>{const o=Object.assign({},a);Object.keys(b||{}).forEach(k=>{const v=b[k];o[k]=(v&&typeof v==='object'&&o[k]&&typeof o[k]==='object')?Object.assign({},o[k],v):v;});return o;};
   if(lc!==rc){const hi=lc>rc?l:r;m.cycle=hi.cycle;m.prev=hi.prev||null;['logs','checks','sessions','swaps','moves','cut'].forEach(k=>{m[k]=Object.assign({},hi[k]);});m.adv=hi.adv||null;}
   else{m.cycle=lc;m.prev=newer.prev||older.prev||null;m.logs=LG.mergeLogs(r.logs,l.logs);m.checks=Object.assign({},older.checks,newer.checks);m.sessions=mix(older.sessions,newer.sessions);m.swaps=Object.assign({},older.swaps,newer.swaps);m.moves=late(older.moves,newer.moves);m.cut=late(older.cut,newer.cut);m.adv=((older.adv&&older.adv.u)||0)>((newer.adv&&newer.adv.u)||0)?older.adv:(newer.adv||older.adv||null);}
@@ -1551,7 +1552,7 @@ function mergeUser(l,r){
    that has history. Stops a new phone or a failed connection from wiping saved data. */
 const cloudRead={},cloudHadData={};
 function isBlankUser(u){if(!u)return true;const has=o=>o&&typeof o==='object'&&Object.keys(o).length>0;
-  return !has(u.logs)&&!has(u.rounds)&&!has(u.plans)&&!(u.weights&&u.weights.length)&&!has(u.prev)&&(u.cycle||1)===1&&!has(u.sessions)&&!has(u.runs)&&!(u.maxes&&Object.values(u.maxes).some(v=>v!=null));}
+  return !has(u.logs)&&!has(u.extra)&&!has(u.rounds)&&!has(u.plans)&&!(u.weights&&u.weights.length)&&!has(u.prev)&&(u.cycle||1)===1&&!has(u.sessions)&&!has(u.runs)&&!(u.maxes&&Object.values(u.maxes).some(v=>v!=null));}
 /* The database hands out a version stamp with each read. Sending it back with a save means two phones can never overwrite each other:
    if the copy moved on, the save is refused, both copies are joined, and it is sent again. */
 const stamp={};
@@ -1592,6 +1593,7 @@ async function writeState(){
   const payload=JSON.stringify(state);
   const localRes=await writeLocal(payload);
   const cloudRes=await cloudPush(who);
+  LG.unsent(who,cloudRes!=='ok'&&cloudRes!=='nosync');
   if(cloudRes==='ok'){setChip('synced');return true;}
   if(localRes&&cloudRes==='signin'){setChip('signin');return true;}
   if(localRes){setChip(state.syncUrl?'offline':(localRes==='claude'?'saved':'savedLocal'));return true;}
@@ -1665,15 +1667,16 @@ function chkCount(arr,pre){return (arr||[]).filter((_,i)=>U().checks['w'+state.w
 function chkRow(key,title,arr,pre){return arr&&arr.length?UI.row(key,title,chkCount(arr,pre),gChkList(arr,state.week,state.day,pre)):'';}
 function renderDay(){
   clampWeek();const el=document.getElementById('dayContent'),day=dayMeta(state.day),wk=state.week;if(!day)return;
+  if(ONEOFF.on()){el.innerHTML=ONEOFF.html();UI.refresh();return;}
   if(day.rest){const pl=FOOD.proteinLine(),p=proteinTarget(),run=day.rkind==='run';
     el.innerHTML=RECAP.html()+`<h2 class="dt">${day.rkind==='class'?'Class day':run?'Recovery':'Rest day'}</h2><p class="ds">${run?'An easy run is optional. Keep it relaxed, hours apart from any lifting.':'No lifting today. Muscle grows on days like this.'}</p>${UI.banner()}
       <p class="dn">${pl?pl+'.':p?'Aim for about '+p+' g of protein.':''} Sleep 7 to 9 hours.</p>`+
-      (run?chkRow('wu','Run warm-up',day.warmup,'wu')+(APP.canEdit()?moveCard(day):''):'')+chkRow('cd',run?'Stretch after':'Optional 10-minute stretch',day.rkind==='class'?G_REST_MOB:day.cooldown,'cd')+(!run&&APP.canEdit()?moveCard(day):'');
+      (run?chkRow('wu','Run warm-up',day.warmup,'wu')+(APP.canEdit()?moveCard(day):''):'')+chkRow('cd',run?'Stretch after':'Optional 10-minute stretch',day.rkind==='class'?G_REST_MOB:day.cooldown,'cd')+(!run&&APP.canEdit()?moveCard(day):'')+ONEOFF.link();
     UI.refresh();return;}
   const cond=!isShane()&&!planNow()?G_COND[day.id]:null,ck='w'+wk+'-'+day.id+'-cond0',pl=FOOD.proteinLine();
   el.innerHTML=RECAP.html()+UI.dayList(chkRow('wu','Warm-up',day.warmup,'wu'))+
     (cond?UI.row('fin','Finisher',U().checks[ck]?'done':cond.n,`<div class="chk${U().checks[ck]?' on':''}" onclick="toggleCheck('${ck}')"><div class="box">${U().checks[ck]?'✓':''}</div><div class="txt"><b>${esc(cond.n)}</b><br>${esc(cond.w[wk-1])}</div></div>${(G_CONDCLIP[day.id]||[]).map(([lb,key],j)=>{const hid='d-cond'+j,op=openHow.has(hid);return `<button class="btn demoline" onclick="toggleHow('${hid}')">${op?'Hide '+lb.toLowerCase()+' demo':lb+' demo'}</button>${op?clipHtml(WUCLIP[key],key):''}`;}).join('')}<p class="note">After lifting. Hard means you can only get a few words out.</p>`):'')+
-    chkRow('cd','Cool-down',day.cooldown,'cd')+(!APP.canEdit()?'':UI.row('mv','Run and walk',mvForDay(wk,day.id).length?mvForDay(wk,day.id).length+' logged':'',moveCard(day)))+(pl?`<p class="dn">${pl}.</p>`:'');
+    chkRow('cd','Cool-down',day.cooldown,'cd')+(!APP.canEdit()?'':UI.row('mv','Run and walk',mvForDay(wk,day.id).length?mvForDay(wk,day.id).length+' logged':'',moveCard(day)))+(pl?`<p class="dn">${pl}.</p>`:'')+ONEOFF.link();
   UI.refresh();
 }
 function toggleCheck(k){if(!APP.canEdit())return;U().checks[k]=!U().checks[k];save();renderDay();}
@@ -1884,7 +1887,7 @@ const APP={
   rate(v){if(v===undefined)return sess().rating||'';setSessField('rating',v);},note(v){if(v===undefined)return sess().note||'';setSessField('note',LG.tx(v,400));},share:()=>shareSession(),
   banner(){const u=U(),p=weekPlace(),c=u.cycle||1;if(state.week!==p.week)return null;const go=w=>()=>{u.adv={c,w,u:Date.now()};save();goToday();renderAll();},stay=['Stay',()=>{quietBanner=state.activeUser+c+'-'+p.week;renderDay();}];if(quietBanner===state.activeUser+c+'-'+p.week)return null;
     if(p.roundDone||p.roundAsk)return {text:p.roundDone?'That is all '+nWeeks()+' weeks done.':`Last week of the round, ${p.left} ${p.left===1?'session':'sessions'} left.`,acts:[['Start round '+(c+1),()=>{newRound();renderAll();}],stay]};
-    if(p.ask)return {text:`Week ${p.week} has ${p.left} ${p.left===1?'session':'sessions'} left.`,acts:[['Go to week '+p.ask,go(p.ask)],['Stay on week '+p.week,stay[1]]]};return null;},
+    if(p.ask)return {text:`Week ${p.week} has ${p.left} ${p.left===1?'session':'sessions'} left.`,acts:[['Go to week '+p.ask,go(p.ask)],['One catch-up workout',()=>ONEOFF.form()],['Stay on week '+p.week,stay[1]]]};return null;},
   redraw(){renderNav();renderDay();},setup(){if(document.getElementById('view-setup').classList.contains('on'))renderSetup();},
   weekday:()=>DAYNAME[LG.calOf(weekMoves(),state.day)],
   moveTo(){const mv=weekMoves(),now=LG.calOf(mv,state.day);return WEEKDAYS.filter(c=>c!==now).map(c=>{const id=LG.atCal(mv,c,WEEKDAYS),d=dayMeta(id);return {cal:c,label:DAYNAME[c],swap:d.rest?'':(d.focus.split('·')[1]||d.focus).trim()+' day'};});},
@@ -1899,20 +1902,24 @@ const APP={
   program(){const TD=trainDays(),pc=w=>mainScheme('squat',w).rows[0].pct;return `<p>Week ${state.week} of ${nWeeks()}, round ${U().cycle||1}. Tap a week to open it.</p><div class="past wd">${Array.from({length:nWeeks()},(_,i)=>i+1).map(w=>`<button type="button" class="xr" data-w="${w}"><b>Week ${w}, ${weekLabel(w).toLowerCase()}</b><span class="w">${TD.filter(d=>dayDone(w,d)).length} of ${TD.length}</span><small>${planNow()?'':'Main lifts at '+pc(w)+'% of max'}</small></button>`).join('')}</div><h3>Every week</h3><div class="past wd">${WEEKDAYS.map(d=>`<div><span>${DAYNAME[d]}</span><span>${dayMeta(d).rest?({class:'Class',run:'Easy run, optional'})[dayMeta(d).rkind]||'Rest':esc(dayMeta(d).focus.replace(' · ',', '))}</span></div>`).join('')}</div>`;},
   programWire(el){el.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{setWeek(+b.dataset.w);switchView('train');});},
   plans:()=>U().plans||{},planOn(id){if(id===undefined)return U().planOn||'';U().planOn=id;moved=false;save();},programName:()=>isShane()?'10-week program':'8-week lean block',savePlan(p){U().plans[p.id]=p;save();},
-  trainDays:()=>trainDays().map(id=>{const d=activeProgram().find(p=>p.id===id);return {id,label:DAYNAME[id],focus:d.focus.replace(' · ',', ')};})
+  trainDays:()=>trainDays().map(id=>{const d=activeProgram().find(p=>p.id===id);return {id,label:DAYNAME[id],focus:d.focus.replace(' · ',', ')};}),
+  extra:()=>U().extra||(U().extra={}),saveExtra(){save();renderNav();},barbell:n=>isBarbell({n}),
+  weekDays(){const w=weekPlace().week;return trainDays().map(d=>{const L=listFor(w,d),any=L.some(ex=>(U().logs['w'+w+'-'+d+'-'+ex.id]||[]).some(r=>r&&r.done)),m=dayMeta(d);return {focus:(m.focus.split('·')[1]||m.focus).trim(),done:any||dayDone(w,d),ex:L.map(ex=>({name:(U().swaps||{})['w'+w+'-'+d+'-'+ex.id]||ex.n,sets:exSets(ex,w),reps:askedOf(ex,w),rest:ex.rest||90}))};});}
 };
+ONEOFF.hook();
 
 (async()=>{
   const ok=loadLocal();state.syncUrl=LEDGER.db;
   if(ACCOUNT.own()&&USERS.includes(ACCOUNT.own()))state.activeUser=ACCOUNT.own();
   seedShane();clampWeek();goToday();UI.boot();document.body.classList.add('trainv');renderUsers();renderAll();
   window.addEventListener('pagehide',()=>{if(saveT)flushNow();});
-  const fresh=async()=>{if(!state.syncUrl)return;await ACCOUNT.whoami();if(await cloudPull(state.activeUser)){seedShane();clampWeek();if(!moved&&!document.body.classList.contains('sv'))goToday();redrawSoft();writeLocal(JSON.stringify(state));}};
-  document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='hidden'){if(saveT)flushNow();return;}await fresh();});
-  const inClaude=await Promise.race([loadClaude(),fresh().then(()=>ok)]);
+  const fresh=async()=>{if(!state.syncUrl)return;await ACCOUNT.whoami();if(await cloudPull(state.activeUser)){seedShane();clampWeek();if(!moved&&!document.body.classList.contains('sv'))goToday();redrawSoft();writeLocal(JSON.stringify(state));return true;}return false;};
+  const back=async()=>{const who=state.activeUser;if(await fresh()&&LG.unsent(who)&&!saveT)flushNow();};window.addEventListener('online',back);
+  document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='hidden'){if(saveT)flushNow();return;}await back();});
+  const first=fresh();first.then(g=>{if(g&&cloudRead[state.activeUser])cloudPush().then(r=>{if(r==='ok')LG.unsent(state.activeUser,false);});});
+  const inClaude=await Promise.race([loadClaude(),first.then(()=>ok)]);
   if(!ok&&!inClaude)setChip('nostore');
   if(ACCOUNT.inn()){FOOD.sync();RECAP.load().then(()=>redrawSoft());}
-  if(state.syncUrl&&cloudRead[state.activeUser])cloudPush();
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.LEDGER_PREVIEW)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Ruby Ledger">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#210f16">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://iron-ledger-f988e-default-rtdb.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://iron-ledger-f988e-default-rtdb.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://ledger-helper.garney25.workers.dev; frame-src https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Ruby Ledger</title>
 <link rel="manifest" href="app/ruby.webmanifest">
@@ -546,6 +546,7 @@ body.mv-on .nav,body.mv-on .timer{display:none}
 <script src="app/video.js"></script>
 <script src="app/account.js"></script>
 <script src="app/plans.js"></script>
+<script src="app/oneoff.js"></script>
 <script src="app/food.js"></script>
 <script>
 "use strict";
@@ -660,7 +661,7 @@ const KEY="ruby-ledger-v2";
 const LEGACY_KEY="ruby-ledger-v1";
 
 function defaults(){return {unit:"kg",theme:null,week:1,day:"Sun",cycle:1,prev:null,program:"glute12",imported:0,archive:[],
-  logs:{},checks:{},cores:{},runs:{},done:{},maxes:{},notes:{},custom:{},bw:[],bwGoal:null,mvruns:{},swaps:{},sessions:{},moveUnit:null,rounds:{},steps:{},pins:{},adv:null,moves:{},cut:{},plans:{},planOn:'',bwdel:{},bar:null,plates:null,updatedAt:0};}
+  logs:{},checks:{},cores:{},runs:{},done:{},maxes:{},notes:{},custom:{},bw:[],bwGoal:null,mvruns:{},swaps:{},sessions:{},moveUnit:null,rounds:{},steps:{},pins:{},adv:null,moves:{},cut:{},plans:{},planOn:'',bwdel:{},extra:{},bar:null,plates:null,updatedAt:0};}
 let S=defaults(), saveMode=null, saveT=null, chipT=null;
 
 function stor(){try{return (window.storage&&typeof window.storage.set==="function")?window.storage:null;}catch(e){return null;}}
@@ -680,7 +681,7 @@ function cleanSave(x){
   o.logs=LG.cleanLogs(o.logs);o.rounds=LG.cleanRounds(o.rounds);o.prev=o.prev&&typeof o.prev==='object'?Object.assign({},o.prev,{cycle:nz(o.prev.cycle)||1,logs:LG.cleanLogs(o.prev.logs)}):null;
   o.archive=LG.toList(o.archive).filter(a=>a&&a.id).map(a=>Object.assign({},a,{id:LG.tx(a.id,40),cycle:nz(a.cycle)||1,logs:LG.cleanLogs(a.logs)}));
   const cu={};Object.keys(o.custom||{}).forEach(k=>{const c=o.custom[k];if(!c||typeof c!=='object'||!/^(P[1-4]-)?[A-Z][a-z]{2}$/.test(k))return;const ov={};Object.keys(c.ov||{}).forEach(i=>{const v=c.ov[i];if(!v||!/^\d+$/.test(i))return;const e=LG.cleanEx(Object.assign({id:'x'},v));delete e.id;ov[i]=e;});cu[k]={ov,add:LG.toList(c.add).map(LG.cleanEx).filter(Boolean)};});o.custom=cu;
-  const pl={};Object.keys(o.plans||{}).forEach(k=>{const p=o.plans[k],id=LG.idOk(k);if(!p||id!==k)return;if(p.del){pl[k]={id,del:true,u:nz(p.u)||0};return;}const c=LG.cleanPlan(p,Object.keys(p.days||{}).filter(d=>DAYS[d]));if(!c)return;Object.keys(c.days).forEach(d=>{const src=LG.toList(p.days[d].ex);c.days[d].ex.forEach((e,i)=>{e.id=LG.idOk(src[i]&&src[i].id)||e.id;});});pl[k]=Object.assign(c,{id,made:nz(p.made)||0,u:nz(p.u)||0,src:'ai'});});o.plans=pl;o.planOn=LG.idOk(o.planOn);
+  const pl={};Object.keys(o.plans||{}).forEach(k=>{const p=o.plans[k],id=LG.idOk(k);if(!p||id!==k)return;if(p.del){pl[k]={id,del:true,u:nz(p.u)||0};return;}const c=LG.cleanPlan(p,Object.keys(p.days||{}).filter(d=>DAYS[d]));if(!c)return;Object.keys(c.days).forEach(d=>{const src=LG.toList(p.days[d].ex);c.days[d].ex.forEach((e,i)=>{e.id=LG.idOk(src[i]&&src[i].id)||e.id;});});pl[k]=Object.assign(c,{id,made:nz(p.made)||0,u:nz(p.u)||0,src:'ai'});});o.plans=pl;o.planOn=LG.idOk(o.planOn);o.extra=LG.cleanExtra(o.extra);
   ['steps','pins','moves','cut','bwdel','checks','cores','runs','done','notes','mvruns','swaps','sessions'].forEach(k=>{if(!o[k]||typeof o[k]!=='object')o[k]={};});
   Object.keys(o.runs).forEach(k=>{const r=o.runs[k];if(!r||typeof r!=='object'){delete o.runs[k];return;}o.runs[k]=Object.assign({},r,{act:LG.tx(r.act,80),note:LG.tx(r.note,400),time:nz(r.time),dist:nz(r.dist)});});
   Object.keys(o.notes).forEach(k=>{o.notes[k]=LG.tx(o.notes[k],1000);});
@@ -701,7 +702,7 @@ function mergeState(l,r){
   m.bwdel={};[older.bwdel||{},newer.bwdel||{}].forEach(s=>Object.keys(s).forEach(d=>{m.bwdel[d]=Math.max(m.bwdel[d]||0,s[d]||0);}));
   const wm={};[older.bw||[],newer.bw||[]].forEach(L=>L.forEach(w=>{const h=wm[w.d];if(!h||(w.t||0)>=(h.t||0))wm[w.d]=w;}));m.bw=Object.values(wm).filter(w=>!((m.bwdel[w.d]||0)>(w.t||0))).sort((a,b)=>a.d.localeCompare(b.d));
   m.maxes=Object.assign({},older.maxes,newer.maxes);m.custom=Object.assign({},older.custom,newer.custom);
-  m.steps=Object.assign({},older.steps,newer.steps);m.pins=late(older.pins,newer.pins);m.plans=late(older.plans,newer.plans);m.planOn=newer.planOn||'';m.rounds=LG.foldRounds(l,r);
+  m.steps=Object.assign({},older.steps,newer.steps);m.pins=late(older.pins,newer.pins);m.plans=late(older.plans,newer.plans);m.planOn=newer.planOn||'';m.rounds=LG.foldRounds(l,r);m.extra=LG.mergeExtra(l.extra,r.extra);
   m.mvruns={};[l.mvruns||{},r.mvruns||{}].forEach(src=>Object.keys(src).forEach(k=>{const v=src[k];if(!v||typeof v!=='object')return;if(!m.mvruns[k]||(v.updatedAt||0)>(m.mvruns[k].updatedAt||0))m.mvruns[k]=v;}));
   const lc=l.cycle||1,rc=r.cycle||1;
   if(lc!==rc){const hi=lc>rc?l:r;m.cycle=hi.cycle;m.prev=hi.prev||null;ROUND_KEYS.forEach(k=>{m[k]=Object.assign({},hi[k]);});m.adv=hi.adv||null;}
@@ -739,7 +740,7 @@ async function getJSON(path){if(ACCOUNT.shut())return {ok:false};try{const r=awa
    empty save over a cloud copy that has history. Stops a new phone or a dropped connection wiping data. */
 let cloudRead=false,cloudHadData=false;
 function isBlankSave(x){if(!x)return true;const has=o=>o&&typeof o==="object"&&Object.keys(o).length>0;
-  return !has(x.logs)&&!has(x.rounds)&&!has(x.plans)&&!has(x.done)&&!has(x.runs)&&!has(x.cores)&&!has(x.notes)&&!(x.archive&&x.archive.length)&&!(x.bw&&x.bw.length)&&!has(x.prev)&&(x.cycle||1)===1;}
+  return !has(x.logs)&&!has(x.extra)&&!has(x.rounds)&&!has(x.plans)&&!has(x.done)&&!has(x.runs)&&!has(x.cores)&&!has(x.notes)&&!(x.archive&&x.archive.length)&&!(x.bw&&x.bw.length)&&!has(x.prev)&&(x.cycle||1)===1;}
 /* The version stamp from the last read goes back with each save, so two phones can never overwrite each other. */
 let stamp='';
 async function cloudPull(){const g=await getJSON('users/ruby-ledger-v2');if(!g.ok)return false;cloudRead=true;stamp=g.tag;if(g.data&&!isBlankSave(g.data))cloudHadData=true;if(g.data){S=mergeState(S,g.data);bump();}return true;}
@@ -764,7 +765,7 @@ function setChip(k){const c=document.getElementById("chip");if(!c)return;clearTi
   if(k==="saving")c.textContent="Saving";else if(k==="synced"){c.textContent="Synced";c.classList.add("ok");fade();}
   else if(k==="device"){c.textContent="Saved on this phone. Syncs when you have signal";c.classList.add("ok");fade();}else if(k==="signin"){c.textContent="Saved on this phone. Sign in to sync";c.classList.add("ok");fade();}
   else{c.textContent="Could not save. Trying again";c.classList.add("warn");}}
-async function writeState(){saveT=null;S.updatedAt=Date.now();const lr=await writeLocal(JSON.stringify(S));const cl=await cloudPush();
+async function writeState(){saveT=null;S.updatedAt=Date.now();const lr=await writeLocal(JSON.stringify(S));const cl=await cloudPush();LG.unsent('ruby-ledger-v2',cl!==true);
   if(cl===true){setChip("synced");return;}if(lr){setChip(cl==='signin'?'signin':'device');return;}setChip("failed");saveT=setTimeout(writeState,2500);}
 let rev=0;function bump(){rev++;}
 function save(){bump();clearTimeout(saveT);setChip("saving");saveT=setTimeout(writeState,350);}
@@ -773,12 +774,13 @@ function flushNow(){clearTimeout(saveT);writeState();}
 let moved=false;
 function goToday(){const p=weekPlace();S.week=p.week;S.day=LG.atCal(weekMoves(p.week),JS_TO_KEY[new Date().getDay()],ORDER);}
 async function fresh(){await ACCOUNT.whoami();if(!await cloudPull())return false;if(!moved&&!document.body.classList.contains('sv'))goToday();redrawSoft();writeLocal(JSON.stringify(S));return true;}
+async function back(){if(await fresh()&&LG.unsent('ruby-ledger-v2')&&!saveT)flushNow();}
 async function boot(){
   saveMode=stor()?"claude":(localOK()?"local":null);
   const loc=readPhone(KEY);if(loc)S=cleanSave(loc);
   goToday();UI.boot();document.body.classList.add('trainv');renderAll();
   addEventListener('pagehide',()=>{if(saveT)flushNow();});
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(saveT)flushNow();return;}fresh();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(saveT)flushNow();return;}back();});addEventListener('online',back);
   const c=await readClaude(KEY);if(c){S=mergeState(S,c);bump();redrawSoft();}
   const got=await fresh();
   if(!S.imported){
@@ -787,7 +789,7 @@ async function boot(){
     if(oldCloud.ok){importLegacy(oldLocal&&oldCloud.data?mergeState(cleanSave(oldLocal),oldCloud.data):(oldCloud.data||oldLocal));S.imported=Date.now();goToday();save();}
     else if(oldLocal)importLegacy(oldLocal); // offline: show it now, finish the import next time
     renderAll();
-  }else if(got)cloudPush();
+  }else if(got)cloudPush().then(r=>{if(r===true)LG.unsent('ruby-ledger-v2',false);});
   if(ACCOUNT.inn()){FOOD.sync();RECAP.load().then(()=>redrawSoft());}
 }
 function renderAll(){applyTheme();renderWeeks();renderWeek();renderCurrent();}
@@ -859,7 +861,7 @@ makeBlock.seen=new Set();
 /* ================= TRAIN ================= */
 function proteinG(){const L=APP.weight.list(),v=L.length?L[L.length-1].v:null;return v!=null?Math.round(S.unit==="lb"?v:v*2.2):null;}
 function renderTrain(){
-  const root=$("#view-train");root.innerHTML="";const day=S.day,p=dayPlan(day),d=APP.day(),pl=FOOD.proteinLine(),pg=proteinG(),add=h=>{const x=el('div');x.innerHTML=h;while(x.firstChild)root.appendChild(x.firstChild);};
+  const root=$("#view-train");if(ONEOFF.on()){root.innerHTML=ONEOFF.html();UI.refresh();return;}root.innerHTML="";const day=S.day,p=dayPlan(day),d=APP.day(),pl=FOOD.proteinLine(),pg=proteinG(),add=h=>{const x=el('div');x.innerHTML=h;while(x.firstChild)root.appendChild(x.firstChild);};
   if(p.type==="lift"){
     add(RECAP.html()+UI.dayList());if(p.warmup)$('#part1',root).appendChild(checklistBlock("Warm-up",p.warmup,day,"wu",false));
     const e=el('div','fa tight');const a=el('button','b2','Add an exercise'),c=el('button','b2','Edit exercises');a.type=c.type='button';a.onclick=()=>openAddSheet(day);c.onclick=()=>editList(day);if(!planNow()){e.append(a,c);root.appendChild(e);}
@@ -873,7 +875,7 @@ function renderTrain(){
   root.appendChild(rbMoveCard(day));root.appendChild(notesBlock(day));
   if(p.type!=="lift"){const done=dayDone(day);add(`<button type="button" class="go end${done?' alt':''}" id="rbFin">${done?'Finished. Tap to reopen':'Mark this day done'}</button>`);
     $('#rbFin').onclick=()=>{const k=doneKey(day);if(done)delete S.done[k];else S.done[k]=new Date().toISOString();save();renderWeek();renderTrain();};}
-  add(`<p class="dn">${pl?pl+'.':pg?'Aim for about '+pg+' g of protein.':'Log your weight and a protein aim shows here.'}</p>`);
+  add(`<p class="dn">${pl?pl+'.':pg?'Aim for about '+pg+' g of protein.':'Log your weight and a protein aim shows here.'}</p>`+ONEOFF.link());
   UI.refresh();
 }
 function editList(day){const b=UI.sheet('Edit exercises',`<p>Changes apply to every week of this phase.</p><div class="opts">${effectiveEx(day).map(e=>`<button type="button" class="or" data-e="${esc(e.id)}">${esc(e.name)} <small>${setsCount(e)} × ${esc(e.reps)}</small></button>`).join('')}</div>`);b.onclick=e=>{const t=e.target.closest('[data-e]');if(!t)return;UI.close();openEditSheet(day,t.dataset.e);};}
@@ -1973,7 +1975,7 @@ const APP={
   rate(v){if(v===undefined)return sess().rating||'';setSessField('rating',v);},note(v){if(v===undefined)return sess().note||'';setSessField('note',LG.tx(v,1000));},share:()=>rbShare(S.day),
   banner(){const p=weekPlace(),c=S.cycle||1;if(S.week!==p.week||quietBanner===c+'-'+p.week)return null;const hush=()=>{quietBanner=c+'-'+p.week;renderTrain();};
     if(p.roundDone||p.roundAsk)return {text:p.roundDone?'That is all 12 weeks done.':`Last week of the round, ${p.left} ${p.left===1?'session':'sessions'} left.`,acts:[['Start round '+(c+1),()=>{newRound();goToday();renderAll();}],['Stay',hush]]};
-    if(p.ask)return {text:`Week ${p.week} has ${p.left} ${p.left===1?'session':'sessions'} left.`,acts:[['Go to week '+p.ask,()=>{S.adv={c,w:p.ask,u:Date.now()};save();goToday();renderAll();}],['Stay on week '+p.week,hush]]};return null;},
+    if(p.ask)return {text:`Week ${p.week} has ${p.left} ${p.left===1?'session':'sessions'} left.`,acts:[['Go to week '+p.ask,()=>{S.adv={c,w:p.ask,u:Date.now()};save();goToday();renderAll();}],['One catch-up workout',()=>ONEOFF.form()],['Stay on week '+p.week,hush]]};return null;},
   redraw(){renderWeek();renderCurrent();},setup(){if(onView()==='setup')renderSetup();},weekday:()=>DOW_NAME[LG.calOf(weekMoves(),S.day)],
   moveTo(){const mv=weekMoves(),now=LG.calOf(mv,S.day);return ORDER.filter(c=>c!==now).map(c=>({cal:c,label:DOW_NAME[c],swap:dayPlan(LG.atCal(mv,c,ORDER)).title}));},
   move(c){S.moves['w'+S.week]={m:LG.moveDay(weekMoves(),S.day,c,ORDER),u:Date.now()};save();},
@@ -1988,8 +1990,11 @@ const APP={
   moves(){const L=mvList();if(!L.length)return '';const R=mvRoutesLoad(),d=L.reduce((a,r)=>a+(r.dist||0),0);return UI.row('runs','Runs and walks',L.length+' logged, '+mvDist(d)+' '+mvUnit(),`<div class="il mvlist">${L.slice(0,30).map(r=>mvRow(r,R,true)).join('')}</div>`);},
   program(){return `<p>Week ${S.week} of 12, round ${S.cycle||1}. Tap a week to open it.</p><div class="past wd">${WEEKS.map(w=>`<button type="button" class="xr" data-w="${w.n}"><b>Week ${w.n}, ${w.short.toLowerCase()}</b><span class="w">${ORDER.filter(d=>S.done['w'+w.n+'-'+d]).length} of 7</span><small>Phase ${w.phase}, effort ${w.rpe.replace('RPE ','').replace('–',' to ')} out of 10</small></button>`).join('')}</div><h3>Every week</h3><div class="past wd">${ORDER.map(d=>`<div><span>${DOW_NAME[d]}</span><span>${esc(DAYS[d].title)}</span></div>`).join('')}</div>`;},
   programWire(e){e.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{moved=true;S.week=+b.dataset.w;showView('train');renderAll();});},
-  plans:()=>S.plans||{},planOn(id){if(id===undefined)return S.planOn||'';S.planOn=id;moved=false;save();},programName:()=>'12-week glute and strength',savePlan(p){S.plans[p.id]=p;save();},trainDays:()=>LIFTD.map(d=>({id:d,label:DOW_NAME[d],focus:DAYS[d].title}))
+  plans:()=>S.plans||{},planOn(id){if(id===undefined)return S.planOn||'';S.planOn=id;moved=false;save();},programName:()=>'12-week glute and strength',savePlan(p){S.plans[p.id]=p;save();},trainDays:()=>LIFTD.map(d=>({id:d,label:DOW_NAME[d],focus:DAYS[d].title})),
+  extra:()=>S.extra||(S.extra={}),saveExtra(){save();},barbell:isBar,
+  weekDays(){const w=weekPlace().week;return LIFTD.map(d=>{const L=listFor(w,d);return {focus:dayPlan(d).title,done:lifted(w,d)||L.some(e=>(S.logs['w'+w+'-'+d+'-'+e.id]||[]).some(r=>r&&r.done)),ex:L.map(e=>({name:show((S.swaps||{})['w'+w+'-'+d+'-'+e.id]||e.name),sets:setsCount(e),reps:e.reps,rest:restFor(e)}))};});}
 };
+ONEOFF.hook();
 
 /* ================= INIT ================= */
 boot();

@@ -5,7 +5,8 @@ const AI=(function(){
 const on=()=>!!(window.LEDGER&&LEDGER.ai)&&ACCOUNT.inn();
 async function ask(path,body){let r,j;const t=new AbortController(),q=setTimeout(()=>t.abort(),60000);try{r=await fetch(LEDGER.ai+path,{method:'POST',signal:t.signal,headers:Object.assign({'Content-Type':'application/json'},await ACCOUNT.head()),body:JSON.stringify(body)});j=await r.json();}catch(e){throw new Error('No answer. Check your connection and try again.');}finally{clearTimeout(q);}
   if(!r.ok)throw new Error(r.status===429?'That is the limit for today. It opens again tomorrow.':r.status===401?'Sign in again, then retry.':'It could not do that just now. Try again in a minute.');return j;}
-return {on,ask};
+const who=()=>(window.LEDGER&&LEDGER.aiBy)||'Cloudflare';
+return {on,ask,who};
 })();
 const PLANS=(function(){
 'use strict';
@@ -24,7 +25,7 @@ function form(){const D=APP.trainDays(),st={goal:'',kit:'gym',mins:60,avoid:new 
   <h3>Time for each session</h3><div class="seg3" id="wM">${[30,45,60].map(m=>`<button type="button" data-v="${m}" aria-pressed="${m===60}">${m} min</button>`).join('')}</div>
   <h3>Training so far</h3><div class="seg3" id="wL">${[['new','New'],['some','A year or so'],['long','Years']].map(m=>`<button type="button" data-v="${m[0]}" aria-pressed="${m[0]==='some'}">${m[1]}</button>`).join('')}</div>
   <h3>Leave out</h3><div class="chips" id="wA">${AVOID.map(a=>`<button type="button" data-v="${a}" aria-pressed="false">${a}</button>`).join('')}</div>
-  <p class="fsn">Only these answers go to the AI. Your name, weight, food and logs do not.</p><p class="er" id="wE" role="alert"></p><button type="button" class="go" id="wS">Write it</button>`);
+  <p class="fsn">Only these answers go to ${AI.who()}'s AI. Your name, weight, food and logs do not.</p><p class="er" id="wE" role="alert"></p><button type="button" class="go" id="wS">Write it</button>`);
   const one=(id,f)=>{b.querySelector(id).onclick=e=>{const t=e.target.closest('[data-v]');if(!t)return;b.querySelectorAll(id+' [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===t));f(t.dataset.v);};};one('#wG',v=>st.goal=v);one('#wK',v=>st.kit=v);one('#wM',v=>st.mins=+v);one('#wL',v=>st.level=v);
   b.querySelector('#wA').onclick=e=>{const t=e.target.closest('[data-v]');if(!t)return;const v=t.dataset.v;st.avoid.has(v)?st.avoid.delete(v):st.avoid.add(v);t.setAttribute('aria-pressed',st.avoid.has(v));};
   b.querySelector('#wS').onclick=async function(){const er=b.querySelector('#wE');if(!st.goal){er.textContent='Pick a goal.';return;}er.textContent='';this.disabled=true;this.textContent='Writing it';

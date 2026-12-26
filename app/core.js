@@ -184,6 +184,23 @@ function cleanPlan(p,days){
 function cleanFood(j){ // what the AI says is on the plate; the person edits it before anything is saved
   if(!j||!Array.isArray(j.items))return [];return j.items.slice(0,12).map(i=>{const n=tx(i&&i.name,60).trim(),g=nz(i&&i.grams),k=nz(i&&i.kcal),p=nz(i&&i.protein),c=nz(i&&i.carbs),f=nz(i&&i.fat);if(!n||!(g>0&&g<=3000)||!(k>=0&&k<=4000)||[p,c,f].some(x=>x==null||x<0||x>500))return null;return {n,g:Math.round(g),k:Math.round(k),p:tidy(p),c:tidy(c),f:tidy(f),sure:i.sure==='high'||i.sure==='low'?i.sure:'medium'};}).filter(Boolean);}
 
+/* Remembers that this phone holds changes the account does not have yet, so they go up as soon as there is signal again. */
+function unsent(who,v){const k='ledger-unsent-'+who;try{if(v===undefined)return !!localStorage.getItem(k);if(v)localStorage.setItem(k,'1');else localStorage.removeItem(k);}catch(e){}return !!v;}
+
+/* ---------- one-off workouts: outside the round, so nothing in the round's own logs is touched ----------
+   extra: {id:{id,at,title,why,ex:[{id,name,sets,reps,rest}],logs:{exId:[rows]},fin,rating,note,u}}. A deleted one stays as {id,del,u}. */
+function cleanExtra(X){const o={};Object.keys(X&&typeof X==='object'?X:{}).forEach(k=>{const x=X[k],id=idOk(k);if(!x||typeof x!=='object'||id!==k)return;if(x.del){o[k]={id,del:true,u:nz(x.u)||0};return;}
+  const src=toList(x.ex).filter(Boolean),c=cleanPlan({name:x.title,why:x.why,days:{a:{title:x.title,ex:src}}},['a']);if(!c||c.days.a.ex.length!==Math.min(10,src.length))return;c.days.a.ex.forEach((e,i)=>{e.id=idOk(src[i].id)||e.id;});
+  o[k]={id,at:nz(x.at)||0,title:c.days.a.title,why:c.why,ex:c.days.a.ex,logs:cleanLogs(x.logs),fin:nz(x.fin)||0,rating:['Easy','Right','Hard'].includes(x.rating)?x.rating:'',note:tx(x.note,400),u:nz(x.u)||0};});return o;}
+/* l = this phone, r = the cloud. The later edit decides the plan and the finish; every set from both sides is kept. */
+function mergeExtra(l,r){const o={};new Set([...Object.keys(l||{}),...Object.keys(r||{})]).forEach(k=>{const a=l&&l[k],b=r&&r[k];if(!a||!b){o[k]=a||b;return;}const n=(a.u||0)>(b.u||0)?a:b;o[k]=n.del?n:Object.assign({},n,{logs:mergeLogs(b.logs,a.logs)});});return o;}
+/* One session from the days not done yet: the first exercise of every missed day, then the second of each, until the time is used.
+   days: [{focus,done,ex:[{name,sets,reps,rest}]}] */
+function catchUp(days,mins){const miss=(days||[]).filter(d=>d&&!d.done&&d.ex&&d.ex.length),out=[],seen={},most=Math.max(0,...miss.map(d=>d.ex.length));
+  for(let i=0;i<most;i++)for(const d of miss){const e=d.ex[i],k=e&&nameKey(e.name);if(!k||seen[k]||out.length>=10)continue;const r=String(e.reps||'').trim(),x={name:tx(e.name,60),sets:Math.min(3,Math.max(2,nz(e.sets)||3)),reps:/^\d{1,2}(\s*(–|-|to)\s*\d{1,2})?(\s*\/\s*(leg|side|arm))?$/.test(r)?r:(r.match(/^\d{1,2}(?=,)/)||['8–12'])[0],rest:Math.min(180,Math.max(45,nz(e.rest)||90))};
+    if(i>0&&minutes(out.concat(x))>mins)continue;seen[k]=1;out.push(x);}
+  return out;}
+
 /* ---------- Sunday recap: counts only, never weight, food or photos ---------- */
 function recapOf(o){ // {name,done,planned,sets,vol,volBefore,records[]}
   const ch=o.volBefore>0&&o.vol>0?Math.round((o.vol/o.volBefore-1)*100):null;return {name:tx(o.name,30),done:o.done|0,planned:o.planned|0,sets:o.sets|0,change:ch,records:(o.records||[]).slice(0,3).map(x=>tx(x,80)),at:Date.now()};}
@@ -214,5 +231,5 @@ function portion(per,g){const x=g/100;const r=v=>Math.round(v*x*10)/10;return {k
 function searchFoods(list,q){const words=String(q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(Boolean);if(!words.length)return [];
   const out=[];list.forEach(f=>{const n=f.n.toLowerCase(),w=f.w||'';let s=0;for(const q1 of words){const at=n.split(/[^a-z0-9]+/).findIndex(x=>x.startsWith(q1));if(at===0)s+=6;else if(at>0)s+=4;else if(n.includes(q1))s+=2;else if(w.split(' ').some(x=>x.startsWith(q1)))s+=3;else return;}out.push([s+(f.mine?1:0)-n.length/200,f]);});
   return out.sort((a,b)=>b[0]-a[0]).map(x=>x[1]);}
-return {localDate,shiftDate,weekStart,mergeRows,mergeLogs,mergeRounds,mergeRound,keepPrev,snapshot,foldRounds,has,parseReps,liftKind,stepFor,handsOff,est1,nextWeights,mainWeights,raiseMax,nameKey,slug,sessions,before,bestOf,place,ACTIVITY,KCAL_MIN,KCAL_MAX,foodTargets,checkOwn,foodSum,portion,searchFoods,downTo,tidy,fmt,warmups,musclesOf,muscleSets,calOf,atCal,moveDay,minutes,shorten,nz,idOk,tx,isDate,cleanRow,cleanLogs,cleanRounds,cleanEx,toList,cleanPlan,cleanFood,recapOf};
+return {localDate,shiftDate,weekStart,mergeRows,mergeLogs,mergeRounds,mergeRound,keepPrev,snapshot,foldRounds,has,parseReps,liftKind,stepFor,handsOff,est1,nextWeights,mainWeights,raiseMax,nameKey,slug,sessions,before,bestOf,place,ACTIVITY,KCAL_MIN,KCAL_MAX,foodTargets,checkOwn,foodSum,portion,searchFoods,downTo,tidy,fmt,warmups,musclesOf,muscleSets,calOf,atCal,moveDay,minutes,shorten,nz,idOk,tx,isDate,cleanRow,cleanLogs,cleanRounds,cleanEx,toList,cleanPlan,cleanFood,cleanExtra,mergeExtra,catchUp,unsent,recapOf};
 });
