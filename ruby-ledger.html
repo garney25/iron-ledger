@@ -734,7 +734,7 @@ function importLegacy(L){
   if(S.bwGoal==null&&L.bwGoal!=null)S.bwGoal=L.bwGoal;
   if(L.maxes)Object.keys(L.maxes).forEach(k=>{if(S.maxes[k]==null)S.maxes[k]=L.maxes[k];});
 }
-async function getJSON(path){if(ACCOUNT.on()&&!ACCOUNT.inn())return {ok:false};try{const r=await fetch(await ACCOUNT.url(path),{cache:"no-store",headers:{'X-Firebase-ETag':'true'}});if(!r.ok)return {ok:false};return {ok:true,data:await r.json(),tag:r.headers.get('ETag')||''};}catch(e){return {ok:false};}}
+async function getJSON(path){if(ACCOUNT.shut())return {ok:false};try{const r=await fetch(await ACCOUNT.url(path),{cache:"no-store",headers:{'X-Firebase-ETag':'true'}});if(!r.ok)return {ok:false};return {ok:true,data:await r.json(),tag:r.headers.get('ETag')||''};}catch(e){return {ok:false};}}
 /* Data safety: only write to the cloud after this visit has read the cloud copy, and never write an
    empty save over a cloud copy that has history. Stops a new phone or a dropped connection wiping data. */
 let cloudRead=false,cloudHadData=false;
@@ -744,7 +744,7 @@ function isBlankSave(x){if(!x)return true;const has=o=>o&&typeof o==="object"&&O
 let stamp='';
 async function cloudPull(){const g=await getJSON('users/ruby-ledger-v2');if(!g.ok)return false;cloudRead=true;stamp=g.tag;if(g.data&&!isBlankSave(g.data))cloudHadData=true;if(g.data){S=mergeState(S,g.data);bump();}return true;}
 async function cloudPush(){
-  if(ACCOUNT.on()&&!ACCOUNT.inn())return 'signin';if(!ACCOUNT.canEdit(APP.record()))return 'signin';
+  if(ACCOUNT.shut())return 'signin';if(!ACCOUNT.canEdit(APP.record()))return 'signin';
   if(!cloudRead){if(!await cloudPull())return false;try{redrawSoft();}catch(e){}}
   for(let i=0;i<4;i++){
     if(cloudHadData&&isBlankSave(S))return false;

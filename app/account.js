@@ -23,30 +23,35 @@ async function put(path,v){const r=await req(path,{method:v==null?'DELETE':'PUT'
 async function whoami(){if(!on()||!saved())return null;if(mem)return mem;try{const m=await get('members/'+me.uid);if(m&&m.own){mem={own:String(m.own),see:Object.keys(m.see||{}).filter(k=>m.see[k]===true)};me.own=mem.own;me.see=mem.see;keep();}return mem;}catch(e){return me.own?{own:me.own,see:me.see||[]}:null;}}
 const inn=()=>!!(on()&&saved());
 const own=()=>inn()?(me.own||''):'';
-/* Who may change a log. Without sign-in nothing changes from today: both profiles can be edited on any phone. */
-function canEdit(p){return !on()||!inn()?true:own()===p;}
-function canSee(p){return !on()||!inn()?true:own()===p||(me.see||[]).includes(p);}
+/* LEDGER.lock goes on once every person's account is linked. shut() means this phone has to sign in before it may sync. */
+const free=()=>!on()||(!LEDGER.lock&&!own());
+const shut=()=>!!(on()&&LEDGER.lock&&!inn());
+/* Photos, food and the recap wait for LEDGER.lock. */
+const safe=()=>!!(inn()&&LEDGER.lock);
+/* Who may change a log. */
+function canEdit(p){return free()||!inn()?true:own()===p;}
+function canSee(p){return free()||!inn()?true:own()===p||(me.see||[]).includes(p);}
 async function signIn(e,p){take(await call('signInWithPassword',{email:e,password:p,returnSecureToken:true}),e);mem=null;await whoami();}
 async function create(e,p){if(String(p).length<10)throw new Error('Use at least 10 characters.');take(await call('signUp',{email:e,password:p,returnSecureToken:true}),e);mem=null;await whoami();}
 async function reset(e){await call('sendOobCode',{requestType:'PASSWORD_RESET',email:e});}
 function out(){me=null;mem=null;tok='';keep();PHOTOS.forget();}
 /* ---- the card in Setup ---- */
-function card(){if(!on())return '';if(!inn())return `<div class="card"><h3>Sign in</h3><p>Sign in once on each phone. After that your photos open only for you. Garney and Shane can look at each other\u2019s training and food, but each changes only their own.</p>
+function card(){if(!on())return '';if(!inn())return `<div class="card"><h3>Sign in</h3><p>Sign in once on each phone. Garney and Shane can look at each other\u2019s training and food, but each changes only their own.</p>
   <form id="acF"><label class="fl">Email<input id="acE" type="email" autocomplete="username" autocapitalize="none"></label><label class="fl">Password<input id="acP" type="password" autocomplete="current-password"></label><p class="er" id="acR" role="alert"></p><div class="two"><button class="go" type="submit">Sign in</button><button class="b2" type="button" id="acN">New account</button></div><button type="button" class="tx" id="acL">Forgot password</button></form></div>`;
-  return `<div class="card"><h3>Sign in</h3><p>Signed in as ${h(me.email)}.</p>${own()?`<p>Your log is ${h(nice(own()))}.</p>`:`<p>This account is not linked to a log yet. Garney can link it with this ID:</p><p><code class="uid">${h(me.uid)}</code></p><button type="button" class="b2" id="acI">Copy the ID</button>`}
-  ${own()?`<label class="sw"><span><b>Share my week in the Sunday recap</b><small>Sessions, sets and records. Never weight, food or photos.</small></span><input type="checkbox" id="acS" ${RECAP.sharing()?'checked':''}></label>`:''}<button type="button" class="b2" id="acO">Sign out</button></div>`;}
+  return `<div class="card"><h3>Sign in</h3><p>Signed in as ${h(me.email)}.</p>${own()?`<p>Your log is ${h(nice(own()))}.</p>`:`<p>Your account is made. It still has to be linked to your log, and you can keep training while you wait. If you are asked for your ID, it is:</p><p><code class="uid">${h(me.uid)}</code></p><button type="button" class="b2" id="acI">Copy the ID</button>`}
+  ${own()&&LEDGER.lock?`<label class="sw"><span><b>Share my week in the Sunday recap</b><small>Sessions, sets and records. Never weight, food or photos.</small></span><input type="checkbox" id="acS" ${RECAP.sharing()?'checked':''}></label>`:''}<button type="button" class="b2" id="acO">Sign out</button></div>`;}
 const nice=p=>({garney:'Garney',shane:'Shane','ruby-ledger-v2':'Ruby'})[p]||p;
 function wire(host,done){const q=i=>host.querySelector(i),er=t=>{const e=q('#acR');if(e)e.textContent=t;};
   const f=q('#acF');if(f){const go=async fn=>{const e=q('#acE').value.trim(),p=q('#acP').value;if(!e||!p){er('Enter your email and password.');return;}er('');try{await fn(e,p);UI.say('Signed in');done&&done();}catch(x){er(x.message);}};f.onsubmit=e=>{e.preventDefault();go(signIn);};q('#acN').onclick=()=>go(create);q('#acL').onclick=async()=>{const e=q('#acE').value.trim();if(!e){er('Type your email first.');return;}try{await reset(e);er('');UI.say('Check your email for the reset link');}catch(x){er(x.message);}};}
   const o=q('#acO');if(o)o.onclick=()=>{out();UI.say('Signed out');done&&done();};const c=q('#acI');if(c)c.onclick=()=>{try{navigator.clipboard.writeText(me.uid);UI.say('Copied');}catch(e){}};const s=q('#acS');if(s)s.onchange=()=>{RECAP.share(s.checked);};}
-return {on,inn,own,canEdit,canSee,url,head,get,put,whoami,signIn,create,reset,out,card,wire,nice,uid:()=>inn()?me.uid:'',priv:p=>'private/'+me.uid+'/'+p};
+return {on,inn,own,shut,safe,canEdit,canSee,url,head,get,put,whoami,signIn,create,reset,out,card,wire,nice,uid:()=>inn()?me.uid:'',priv:p=>'private/'+me.uid+'/'+p};
 })();
 
 /* ================= PROGRESS PHOTOS: only the signed-in owner can read them. Never sent to any AI. ================= */
 const PHOTOS=(function(){
 'use strict';
 const h=UI.h;let list=null,cache={},A='',B='',host=null,err='';const POSE=['Front','Side','Back'];
-const ready=()=>ACCOUNT.on()&&ACCOUNT.inn()&&ACCOUNT.own()===APP.record();
+const ready=()=>ACCOUNT.safe()&&ACCOUNT.own()===APP.record();
 function forget(){list=null;cache={};A=B='';}
 async function load(){try{const j=await ACCOUNT.get(ACCOUNT.priv('photoList'));list=Object.keys(j||{}).filter(k=>/^p[a-z0-9]{6,20}$/.test(k)&&j[k]&&LG.isDate(j[k].d)).map(k=>({id:k,d:j[k].d,pose:POSE.includes(j[k].pose)?j[k].pose:'Front'})).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id<b.id?-1:1);err='';}catch(e){list=list||[];err='Photos need a connection.';}}
 async function img(id){if(cache[id])return cache[id];const s=await ACCOUNT.get(ACCOUNT.priv('photos/'+id));if(typeof s!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s))return '';return cache[id]=s;}
@@ -54,7 +59,7 @@ async function img(id){if(cache[id])return cache[id];const s=await ACCOUNT.get(A
 function shrink(file,max){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.74));};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('That file is not a picture this phone can read.'));};i.src=u;});}
 async function add(file,d,pose){const s=await shrink(file,1100),id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);await ACCOUNT.put(ACCOUNT.priv('photos/'+id),s);await ACCOUNT.put(ACCOUNT.priv('photoList/'+id),{d,pose});cache[id]=s;await load();return id;}
 async function del(id){await ACCOUNT.put(ACCOUNT.priv('photos/'+id),null);await ACCOUNT.put(ACCOUNT.priv('photoList/'+id),null);delete cache[id];if(A===id)A='';if(B===id)B='';await load();}
-function html(){if(!ACCOUNT.on())return '';if(!ACCOUNT.inn())return `<section id="ph"><h3>Progress photos</h3><p>Sign in under Setup and your photos open only for you.</p></section>`;if(!ready())return `<section id="ph"><h3>Progress photos</h3><p>Photos are private to each person.</p></section>`;return `<section id="ph"><h3>Progress photos</h3><div id="phB"><p>Loading</p></div></section>`;}
+function html(){if(!ACCOUNT.on()||!LEDGER.lock)return '';if(!ACCOUNT.inn())return `<section id="ph"><h3>Progress photos</h3><p>Sign in under Setup and your photos open only for you.</p></section>`;if(!ready())return `<section id="ph"><h3>Progress photos</h3><p>Photos are private to each person.</p></section>`;return `<section id="ph"><h3>Progress photos</h3><div id="phB"><p>Loading</p></div></section>`;}
 async function wire(el){host=el;if(!ready()||!el.querySelector('#phB'))return;if(!list)await load();paint();}
 function paint(){const b=host&&host.querySelector('#phB');if(!b)return;const L=list||[];if(L.length){if(!L.some(x=>x.id===B))B=L[L.length-1].id;const p=L.find(x=>x.id===B).pose;if(!L.some(x=>x.id===A)||A===B){const same=L.filter(x=>x.pose===p&&x.id!==B);A=(same[0]||{}).id||'';}}
   const sel=(k,v)=>`<select data-k="${k}" aria-label="${k==='A'?'Earlier photo':'Later photo'}">${L.map(x=>`<option value="${x.id}"${x.id===v?' selected':''}>${UI.niceDate(x.d)}, ${x.pose.toLowerCase()}</option>`).join('')}</select>`;
@@ -79,11 +84,11 @@ const h=UI.h,P=['garney','shane','ruby-ledger-v2'];let got=null,wk='',shut='';
 const lastWeek=()=>LG.shiftDate(LG.localDate(LG.weekStart(Date.now())),-7);
 const sharing=()=>REST.get('recap',false);
 async function share(v){REST.set('recap',v);got=null;if(v)await post();else{try{await ACCOUNT.put('recap/'+lastWeek()+'/'+ACCOUNT.own(),null);}catch(e){}}}
-async function post(){if(!ACCOUNT.inn()||!ACCOUNT.own()||!sharing()||ACCOUNT.own()!==APP.record())return;const w=lastWeek(),r=APP.weekStats(w);if(!r)return;try{await ACCOUNT.put('recap/'+w+'/'+ACCOUNT.own(),LG.recapOf(Object.assign({name:ACCOUNT.nice(ACCOUNT.own())},r)));}catch(e){}}
-async function load(){if(!ACCOUNT.inn()||!ACCOUNT.own())return;const w=lastWeek();if(got&&wk===w)return;await post();try{got=await ACCOUNT.get('recap/'+w)||{};wk=w;}catch(e){got=null;}}
+async function post(){if(!ACCOUNT.safe()||!ACCOUNT.own()||!sharing()||ACCOUNT.own()!==APP.record())return;const w=lastWeek(),r=APP.weekStats(w);if(!r)return;try{await ACCOUNT.put('recap/'+w+'/'+ACCOUNT.own(),LG.recapOf(Object.assign({name:ACCOUNT.nice(ACCOUNT.own())},r)));}catch(e){}}
+async function load(){if(!ACCOUNT.safe()||!ACCOUNT.own())return;const w=lastWeek();if(got&&wk===w)return;await post();try{got=await ACCOUNT.get('recap/'+w)||{};wk=w;}catch(e){got=null;}}
 function line(r){const a=[`${LG.nz(r.done)||0} of ${LG.nz(r.planned)||0} sessions`,`${LG.nz(r.sets)||0} sets`];const c=LG.nz(r.change);if(c!=null)a.push(c===0?'same total weight as the week before':`${Math.abs(c)}% ${c>0?'more':'less'} total weight than the week before`);return a.join(', ')+'.';}
 /* shown on Sunday, or any time from Progress */
-function html(always){if(!ACCOUNT.inn()||!ACCOUNT.own()||!got)return '';if(!always&&(new Date().getDay()!==0||shut===wk))return '';const e=LG.shiftDate(wk,6);
+function html(always){if(!ACCOUNT.safe()||!ACCOUNT.own()||!got)return '';if(!always&&(new Date().getDay()!==0||shut===wk))return '';const e=LG.shiftDate(wk,6);
   return `<section class="rc"><h3>Sunday recap, ${UI.niceDate(wk)} to ${UI.niceDate(e)}</h3>${P.map(p=>{const r=got[p],n=ACCOUNT.nice(p);if(!r)return `<div class="lrow"><span><b>${n}</b><small>Not shared this week</small></span></div>`;const R=Array.isArray(r.records)?r.records.slice(0,3):[];return `<div class="lrow"><span><b>${n}</b><small>${h(line(r))}${R.length?' Records: '+h(R.map(x=>LG.tx(x,80)).join('; '))+'.':''}</small></span></div>`;}).join('')}${sharing()?'':`<button type="button" class="b2" onclick="RECAP.join()">Share my week too</button>`}${always?'':`<button type="button" class="tx" onclick="RECAP.hide()">Hide until next Sunday</button>`}</section>`;}
 async function join(){await share(true);await load();APP.redraw();}
 function hide(){shut=wk;APP.redraw();}

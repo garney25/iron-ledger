@@ -27,7 +27,7 @@ function recent(){const o=get(),seen=new Map();Object.keys(o.days).sort().revers
 const dayName=d=>d===today()?'Today':d===LG.shiftDate(today(),-1)?'Yesterday':(()=>{const a=d.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]).toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'});})();
 
 function bar(v,t){const w=t?Math.min(100,v/t*100):0;return `<i class="fb"><u style="width:${w}%"></u></i>`;}
-const looking=()=>ACCOUNT.on()&&ACCOUNT.inn()&&!APP.canEdit();
+const looking=()=>ACCOUNT.inn()&&!APP.canEdit();
 async function view(el){const who=APP.record();if(!V||V.who!==who){V={who,d:null};day=null;}
   const paint=()=>{if(V&&V.who===who&&looking()&&el.isConnected)draw(el);};if(V.d)paint();else el.innerHTML='<h2 class="dt">Food</h2><p>Opening the food log</p>';
   try{const r=await ACCOUNT.get('food/'+who);if(!V||V.who!==who)return;V.d=r?mergeIn(r,blank()):blank();paint();}
@@ -141,7 +141,7 @@ function mergeIn(x,into){const o=into||get();let n=0;if(!x||typeof x!=='object')
   if(into)return o;put();return n;}
 /* ---- the copy in the database, only when signed in as this profile ---- */
 let st=null,busy=false;
-const mayUp=()=>ACCOUNT.on()&&ACCOUNT.inn()&&ACCOUNT.own()===APP.record();
+const mayUp=()=>ACCOUNT.safe()&&ACCOUNT.own()===APP.record();
 function later(){clearTimeout(st);if(typeof ACCOUNT!=='undefined'&&mayUp())st=setTimeout(sync,1500);}
 async function sync(){if(!mayUp()||busy)return false;busy=true;try{const me=ACCOUNT.own(),r=await ACCOUNT.get('food/'+me),ab=await ACCOUNT.get(ACCOUNT.priv('about'));if(!mayUp()||ACCOUNT.own()!==me)return false;if(r)mergeIn(r);const T=get().target;if(T&&!T.about&&ab&&typeof ab==='object')T.about={sex:ab.sex==='f'?'f':'m',age:LG.nz(ab.age),cm:LG.nz(ab.cm),act:LG.tx(ab.act,6)};
   put();clearTimeout(st);const out=JSON.parse(JSON.stringify(get()));if(out.target)delete out.target.about;await ACCOUNT.put('food/'+me,out);if(T&&T.about)await ACCOUNT.put(ACCOUNT.priv('about'),T.about);return true;}catch(e){return false;}finally{busy=false;}}

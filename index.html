@@ -1558,7 +1558,7 @@ const stamp={};
 async function cloudPush(who=state.activeUser){
   if(!state.syncUrl)return 'nosync';
   if(!ACCOUNT.canEdit(who))return 'nosync';
-  if(ACCOUNT.on()&&!ACCOUNT.inn())return 'signin';
+  if(ACCOUNT.shut())return 'signin';
   if(!cloudRead[who]){const ok=await cloudPull(who);if(!ok)return 'fail';try{redrawSoft();}catch(e){}}
   for(let i=0;i<4;i++){
     if(cloudHadData[who]&&isBlankUser(state.users[who]))return 'fail';
@@ -1574,7 +1574,7 @@ async function cloudPush(who=state.activeUser){
   return 'fail';
 }
 async function cloudPull(user){
-  if(!state.syncUrl||(ACCOUNT.on()&&!ACCOUNT.inn())||!ACCOUNT.canSee(user))return false;
+  if(!state.syncUrl||ACCOUNT.shut()||!ACCOUNT.canSee(user))return false;
   try{
     const r=await fetch(await ACCOUNT.url('users/'+user),{cache:'no-store',headers:{'X-Firebase-ETag':'true'}});
     if(!r.ok)return false;
