@@ -210,3 +210,10 @@ h3.part .sub{padding:0;font-size:15px;font-weight:520;color:var(--ink-faint);mar
 .go.end{margin:18px 0}.nxt{margin:0 0 12px}
 .hues{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.hues button{display:flex;align-items:center;gap:9px;min-height:48px;padding:0 11px;border:1.5px solid var(--hair);border-radius:8px;background:none;color:var(--ink);font-size:16px;font-weight:620;cursor:pointer}.hues i{width:20px;height:20px;border-radius:50%;flex:none}.hues button[aria-pressed="true"]{border:2.5px solid var(--ink)}
 @media(max-width:374px){.hues{grid-template-columns:1fr 1fr}}
+/* the logo beside the name */
+.hdr .mk{width:26px;height:26px;flex:none;margin-right:-3px}
+.mk .a{fill:var(--ink)}.mk .b{fill:var(--ink-faint)}
+.ruby .mk .a{fill:#ffeef2}.ruby .mk .b{fill:#ff9db2}
+.ruby[data-theme="light"] .mk .a{fill:#a3173f}.ruby[data-theme="light"] .mk .b{fill:#e0627f}
+@media(prefers-color-scheme:light){.ruby:not([data-theme="dark"]) .mk .a{fill:#a3173f}.ruby:not([data-theme="dark"]) .mk .b{fill:#e0627f}}
+.hdr h1{margin-right:auto;white-space:nowrap}
